@@ -60,8 +60,11 @@ if [ -n "$LOGONLY" ]; then rm -f $O/PATCH_ON; fi
 if [ $FIRST -eq 0 ] && [ "`size $L/jars/$N`" = "$HAVE" ]; then
     if ! mount -uw /mnt/app 2>/dev/null; then say "NOT INSTALLED: /mnt/app is read-only. The earlier build stays."; exit 1; fi
     APP_WRITABLE=1
-    if cp "$D/$N" $L/jars/$N.new && [ "`size $L/jars/$N.new`" = "$HAVE" ]; then mv $L/jars/$N.new $L/jars/$N
-    else rm -f $L/jars/$N.new; say "NOT INSTALLED: the copy failed. The earlier build stays."; exit 1; fi
+    if ! cp "$D/$N" $L/jars/$N.new || [ "`size $L/jars/$N.new`" != "$HAVE" ] || ! mv $L/jars/$N.new $L/jars/$N; then
+        rm -f $L/jars/$N.new
+        say "NOT INSTALLED: could not replace $N. The earlier build stays."
+        exit 1
+    fi
 fi
 if ! sh "$D/lsd_jar.sh" add $N "$D/$N" > "$D/lsd_jar.log" 2>&1 || ! sh "$D/lsd_jar.sh" loaded $N; then
     say "NOT INSTALLED: `sed -n '$p' "$D/lsd_jar.log"`"

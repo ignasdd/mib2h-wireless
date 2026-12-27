@@ -47,6 +47,14 @@ done
 # R4: another build of the same size, an empty jar, a cut jar
 unit; sh $D/install.sh > /dev/null; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
 [ "`wc -c < $D/Reconnect.jar`" = "`wc -c < $L/jars/Reconnect.jar`" ]; ok $? "R4 same size"
+# Fail only the final rename. Keep the original jar and allow the next install to retry.
+{ echo 'mv() { if [ "$1" = "$L/jars/$N.new" ]; then return 1; fi; command mv "$@"; }'; sed 1d $D/install.sh; } > $D/install_fail.sh
+sh $D/install_fail.sh > /tmp/out 2>&1; r=$?
+if [ $r = 0 ] || grep RECONNECT_OK /tmp/out > /dev/null; then ok 1 "R4 failed rename reported success"; else ok 0; fi
+$T/cmp -s /card/reconn/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R4 failed rename changed the installed jar"
+[ ! -f $L/jars/Reconnect.jar.new ]; ok $? "R4 failed rename left the staged jar"
+grep "could not replace" /tmp/out > /dev/null; ok $? "R4 failed rename: stopped somewhere else: `sed -n '$p' /tmp/out`"
+active; ok $? "R4 failed rename switched the patch off"
 sh $D/install.sh > /dev/null; $T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R4 another build of the same size is not copied"
 sh $D/uninstall.sh > /dev/null; same "R4 uninstall after an update leaves something: `ls $L/jars`"
 unit; : > $D/Reconnect.jar; ready; same "R4 an empty jar is installed"
