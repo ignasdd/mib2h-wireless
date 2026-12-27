@@ -43,7 +43,94 @@ for how in gone empty cut; do
     sh $D/uninstall.sh > /tmp/out 2>&1; r=$?
     [ -s $L/lsd.sh.before_Reconnect ]; ok $? "R3 lsd.sh $how: the copy is gone"
     if [ $r = 0 ] || grep "^Removed" /tmp/out > /dev/null; then ok 1 "R3 lsd.sh $how: says it is removed"; else ok 0; fi
+    # Retrying the install must not discard the backup that uninstall just kept.
+    sh $D/install.sh > /tmp/out 2>&1; r=$?
+    [ $r != 0 ]; ok $? "R3 lsd.sh $how: reinstall accepted"
+    $T/cmp -s /lsd.sh $L/lsd.sh.before_Reconnect; ok $? "R3 lsd.sh $how: reinstall lost the original"
+    $T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 lsd.sh $how: reinstall lost the jar"
 done
+# R3: the launch line is still there but the helper refuses the file, or the helper itself fails: an earlier install keeps its files
+for how in head path helper; do
+    unit; sh $D/install.sh > /dev/null; echo "1 +0s MENU STARTED" > $O/log.txt
+    case $how in
+        head) sed -n '/^\$J9 /,$p' /lsd.sh > $L/lsd.sh ;;
+        path) grep -v 'Xbootclasspath/a:' /lsd.sh > $L/lsd.sh ;;
+        helper) { echo '#!/bin/sh'; echo 'echo "cannot run" >&2; exit 1'; } > $D/lsd_jar.sh ;;
+    esac
+    sh $D/install.sh > /tmp/out 2>&1; r=$?
+    [ $r != 0 ]; ok $? "R3 $how: reinstall accepted"
+    case $how in head) w="looks truncated" ;; path) w="class path line missing" ;; helper) w="cannot run" ;; esac
+    grep "$w" /tmp/out > /dev/null; ok $? "R3 $how: stopped somewhere else: `sed -n '$p' /tmp/out`"
+    $T/cmp -s /lsd.sh $L/lsd.sh.before_Reconnect; ok $? "R3 $how: reinstall lost the original"
+    $T/cmp -s /card/reconn/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 $how: reinstall lost the jar"
+    [ -f $O/log.txt ]; ok $? "R3 $how: reinstall lost the log"
+done
+# R3: the installed lsd.sh cut just before the launch line still names Reconnect: that is no install
+unit; sh $D/install.sh > /dev/null; sed '/^\$J9 /,$d' $L/lsd.sh > /tmp/cut; cp /tmp/cut $L/lsd.sh; sh $D/install.sh > /tmp/out 2>&1; r=$?
+if [ $r = 0 ] || grep RECONNECT_OK /tmp/out > /dev/null; then ok 1 "R3 no launch line, but says all is well"; else ok 0; fi
+# R3: a first install that fails after the helper has copied the jar still leaves nothing
+unit; sed -n '/^\$J9 /,$p' /lsd.sh > $L/lsd.sh; rm $E/reconn.esd; snap > /tmp/s0; sh $D/install.sh > /dev/null 2>&1; same "R3 a failed first install leaves something: `ls $L/jars`"
+grep "^Copied" $D/lsd_jar.log > /dev/null 2>&1; ok $? "R3 failed first install: the helper never copied the jar"
+# R3: only the copy is left of an earlier install: the jar of a failed try goes again, and the next card is the one installed
+unit; sh $D/install.sh > /dev/null; rm $L/jars/Reconnect.jar; sed -n '/^\$J9 /,$p' /lsd.sh > $L/lsd.sh; sh $D/install.sh > /tmp/out 2>&1; r=$?
+[ $r != 0 ] && grep "looks truncated" /tmp/out > /dev/null; ok $? "R3 copy only: stopped somewhere else: `sed -n '$p' /tmp/out`"
+$T/cmp -s /lsd.sh $L/lsd.sh.before_Reconnect; ok $? "R3 copy only: the failed try lost the original"
+[ ! -f $L/jars/Reconnect.jar ]; ok $? "R3 copy only: the jar of the failed try stays"
+cp /lsd.sh $L/lsd.sh; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
+sh $D/install.sh > /dev/null 2>&1; $T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 copy only: the next card of the same size is not the one installed"
+# R3: only the log is left of an earlier install: a failed try keeps it
+unit; mkdir -p $O; echo "1 +0s MENU STARTED" > $O/log.txt; { echo '#!/bin/sh'; echo 'echo "cannot run" >&2; exit 1'; } > $D/lsd_jar.sh; sh $D/install.sh > /tmp/out 2>&1; r=$?
+[ $r != 0 ] && grep "cannot run" /tmp/out > /dev/null; ok $? "R3 log only: stopped somewhere else: `sed -n '$p' /tmp/out`"
+[ -f $O/log.txt ]; ok $? "R3 log only: the failed try lost the log"
+# R3: the helper adds the line and then fails: lsd.sh names the jar, so the jar and the copy stay
+unit; mv $D/lsd_jar.sh $D/lsd_jar.real
+{ echo 'if [ -f `dirname $0`/added ]; then echo "cannot run" >&2; exit 1; fi'; echo 'sh `dirname $0`/lsd_jar.real "$@"; r=$?'; echo 'if [ "$1" = add ]; then : > `dirname $0`/added; fi'; echo 'exit $r'; } > $D/lsd_jar.sh
+sh $D/install.sh > /tmp/out 2>&1; r=$?; mv $D/lsd_jar.real $D/lsd_jar.sh
+[ $r != 0 ]; ok $? "R3 helper fails after the line is in: says installed"
+loaded; ok $? "R3 helper fails after the line is in: the test did not get that far"
+$T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 helper fails after the line is in: lsd.sh names a jar that was taken away"
+$T/cmp -s /lsd.sh $L/lsd.sh.before_Reconnect; ok $? "R3 helper fails after the line is in: the copy was taken away"
+# R3: a build of the same size is refused on a damaged lsd.sh, lsd.sh is put back from the copy, the same card again: the card's build is in
+for how in empty head; do
+    unit; sh $D/install.sh > /dev/null; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
+    case $how in empty) : > $L/lsd.sh ;; head) sed -n '/^\$J9 /,$p' /lsd.sh > $L/lsd.sh ;; esac
+    sh $D/install.sh > /tmp/out 2>&1; r=$?; [ $r != 0 ]; ok $? "R3 put back, $how: the damaged lsd.sh was accepted"
+    $T/cmp -s /card/reconn/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 put back, $how: the refused run changed the jar"
+    cp $L/lsd.sh.before_Reconnect $L/lsd.sh
+    { echo 'mv() { if [ "$1" = "$L/jars/$N.new" ]; then return 1; fi; command mv "$@"; }'; sed 1d $D/install.sh; } > $D/install_fail.sh; cp $L/lsd.sh /tmp/l
+    sh $D/install_fail.sh > /tmp/out 2>&1; r=$?; [ $r != 0 ] && grep "could not replace" /tmp/out > /dev/null; ok $? "R3 put back, $how: a failed copy is not reported: `sed -n '$p' /tmp/out`"
+    [ ! -f $L/jars/Reconnect.jar.new ]; ok $? "R3 put back, $how: a failed copy left the staged jar"
+    cp /tmp/l $L/lsd.sh; sh $D/install.sh > /tmp/out 2>&1; grep RECONNECT_OK /tmp/out > /dev/null; ok $? "R3 put back, $how: not installed: `sed -n '$p' /tmp/out`"
+    $T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 put back, $how: says installed, but the earlier build of the same size stays"
+    sh $D/uninstall.sh > /dev/null; same "R3 put back, $how: uninstall leaves something: `ls $L/jars`"
+done
+# R3: lsd.sh without Reconnect's line, its jar still there, a card with a build of another size: lsd_jar.sh copies it, install.sh must not copy again
+unit; sh $D/install.sh > /dev/null; cp $L/lsd.sh.before_Reconnect $L/lsd.sh; echo x >> $D/Reconnect.jar; wc -c < $D/Reconnect.jar | awk '{ print $1 }' > $D/JAR_SIZE
+{ echo 'mv() { if [ "$1" = "$L/jars/$N.new" ]; then return 1; fi; command mv "$@"; }'; sed 1d $D/install.sh; } > $D/install_fail.sh
+sh $D/install_fail.sh > /tmp/out 2>&1; r=$?; [ $r = 0 ] && grep RECONNECT_OK /tmp/out > /dev/null; ok $? "R3 another size: copied twice, and the second copy failed: `sed -n '$p' /tmp/out`"
+$T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 another size: the card's build is not the one installed"
+# R3: the same size, and /mnt/app cannot be made writable for the copy after lsd.sh is accepted: said so, nothing copied, and the next run does it
+unit; sh $D/install.sh > /dev/null; cp $L/lsd.sh.before_Reconnect $L/lsd.sh; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
+{ echo 'mount() { if [ "$1 $2" = "-uw /mnt/app" ] && [ -z "$ONCE" ]; then ONCE=1; return 1; fi; command mount "$@"; }'; sed 1d $D/install.sh; } > $D/install_fail.sh
+sh $D/install_fail.sh > /tmp/out 2>&1; r=$?; [ $r != 0 ] && grep "read-only" /tmp/out > /dev/null; ok $? "R3 same size, read-only: went on: `sed -n '$p' /tmp/out`"
+$T/cmp -s /card/reconn/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 same size, read-only: the jar was changed"
+[ ! -f $L/jars/Reconnect.jar.new ]; ok $? "R3 same size, read-only: a staged jar was written"
+sh $D/install.sh > /tmp/out 2>&1; grep RECONNECT_OK /tmp/out > /dev/null && $T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 same size, read-only: the next run did not install the card's build: `sed -n '$p' /tmp/out`"
+# R3: the same, with the copy itself failing, and the next run without lsd.sh put back
+unit; sh $D/install.sh > /dev/null; cp $L/lsd.sh.before_Reconnect $L/lsd.sh; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
+{ echo 'cp() { if [ "$2" = "$L/jars/$N.new" ]; then return 1; fi; command cp "$@"; }'; sed 1d $D/install.sh; } > $D/install_fail.sh
+sh $D/install_fail.sh > /tmp/out 2>&1; r=$?; [ $r != 0 ] && grep "could not replace" /tmp/out > /dev/null; ok $? "R3 same size, copy fails: not reported: `sed -n '$p' /tmp/out`"
+$T/cmp -s /card/reconn/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 same size, copy fails: the earlier build does not stay"
+sh $D/install.sh > /tmp/out 2>&1; grep RECONNECT_OK /tmp/out > /dev/null && $T/cmp -s $D/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 same size, copy fails: the next run did not install the card's build: `sed -n '$p' /tmp/out`"
+# R3: the size of the jar on the unit cannot be read: no guess whether lsd_jar.sh will copy
+unit; sh $D/install.sh > /dev/null; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
+{ echo 'ls() { case "$*" in *lsd/jars/Reconnect.jar) return 1 ;; esac; command ls "$@"; }'; sed 1d $D/install.sh; } > $D/install_fail.sh
+sh $D/install_fail.sh > /tmp/out 2>&1; r=$?; [ $r != 0 ] && grep "cannot be read" /tmp/out > /dev/null; ok $? "R3 size not readable: went on: `sed -n '$p' /tmp/out`"
+$T/cmp -s /card/reconn/Reconnect.jar $L/jars/Reconnect.jar; ok $? "R3 size not readable: the jar was changed"
+# R3: another jar's line that differs from ours in one character is not ours: a failed first install still leaves nothing
+unit; { echo 'BOOTCLASSPATH="$BOOTCLASSPATH -Xbootclasspath/p:$BASE_DIR/lsd/jars/ReconnectXjar"'; sed -n '/^\$J9 /,$p' /lsd.sh; } > $L/lsd.sh; rm $E/reconn.esd; snap > /tmp/s0
+sh $D/install.sh > /tmp/out 2>&1; grep "looks truncated" /tmp/out > /dev/null; ok $? "R3 near name: stopped somewhere else: `sed -n '$p' /tmp/out`"
+same "R3 near name: a failed first install leaves something: `ls $L/jars`"
 # R4: another build of the same size, an empty jar, a cut jar
 unit; sh $D/install.sh > /dev/null; cp $D/Reconnect.jar /tmp/j; echo X | dd of=/tmp/j bs=1 seek=100 count=1 conv=notrunc 2>/dev/null; mv /tmp/j $D/Reconnect.jar
 [ "`wc -c < $D/Reconnect.jar`" = "`wc -c < $L/jars/Reconnect.jar`" ]; ok $? "R4 same size"
