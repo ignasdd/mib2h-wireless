@@ -12,7 +12,7 @@ C DIRECT connect 1 0
 W DIRECT /mnt/app/eso/aabt/page_set.sh
 C HOTSPOT live 1 0
 W HOTSPOT /mnt/app/eso/aabt/page_set.sh
-C HOTSPOT_CHANNEL live 0 1 2 3 4 5 6 7 8 9 10 11
+C HOTSPOT_CHANNEL live 0 1 6 11
 W HOTSPOT_CHANNEL /mnt/app/eso/aabt/page_set.sh
 C HOTSPOT_WIDTH live 40 20
 W HOTSPOT_WIDTH /mnt/app/eso/aabt/page_set.sh

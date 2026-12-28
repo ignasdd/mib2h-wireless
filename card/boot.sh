@@ -3,8 +3,10 @@
 # per boot, only when "Start by itself" was switched on in the menu, or a hotspot
 # channel or width was chosen (then only the hotspot is set, nothing is started).
 # Guard: the count in /mnt/ota/aabt/boots goes up before each start and back to 0
-# when the unit has run for 90 s afterwards. After three starts in a row that
-# did not last, nothing starts any more until it is switched on again.
+# when the unit has run for 90 s afterwards, or Android Auto or CarPlay has run for
+# 10 s. After three starts in a row that did not last, one is left out and the next
+# one tries again: a short trip looks the same as a crash (issue 12), and a unit
+# that does crash comes up normally every other time, so that it can be switched off.
 exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-      # nothing of the launcher's stays open
 PATH=$PATH:/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/usr/bin
 export PATH
@@ -32,7 +34,9 @@ sleep ${AABT_SETTLE:-5}
 N=`cat $G/boots 2>/dev/null`
 case "$N" in 0|1|2|3) ;; *) N=0 ;; esac
 if [ $N -ge 3 ]; then
-    echo "NOT STARTED: three starts in a row did not last. Switch 'Start by itself' off and on, or choose the hotspot width again, to try again" > $L
+    echo "NOT STARTED this time: the last starts did not last (the car went off within 90 s, or the unit restarted). Start it by hand now; the next start of the unit tries again" > $L
+    echo 2 > $G/boots 2>/dev/null
+    sync
     exit 0
 fi
 mkdir -p $G 2>/dev/null
@@ -52,6 +56,10 @@ if [ $RADIO -eq 1 ] && [ -f $A/wlaa_hotspot ] && [ ! -f /tmp/wlaa.hotspot_watch 
     $A/wlaa_hotspot watch < /dev/null > /dev/null 2>&1 &      # again whenever the unit starts its hotspot anew
 fi
 if [ $AUTO -eq 1 ]; then sh $A/wlaa_start.sh >> $L 2>&1; fi
-sleep ${AABT_PROVEN:-90}
+t=0
+while [ $t -lt ${AABT_PROVEN:-90} ]; do
+    sleep 5; t=$((t+5))
+    if [ -f /tmp/wlaa.active ] || grep -q '^state=' /ramdisk/wlcp/hmi/session 2>/dev/null; then sleep ${AABT_RUNS:-10}; break; fi
+done
 echo 0 > $G/boots
 exit 0

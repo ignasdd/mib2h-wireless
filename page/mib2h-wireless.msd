@@ -55,11 +55,11 @@ switch HOTSPOT
 
 choice HOTSPOT_CHANNEL
     label    "Hotspot channel"
-    values   0 1 2 3 4 5 6 7 8 9 10 11
-    names    "Automatic" "1" "2" "3" "4" "5" "6" "7" "8" "9" "10" "11"
+    values   0 1 6 11
+    names    "Automatic" "1" "6" "11"
     apply    live
     writer   "/mnt/app/eso/aabt/page_set.sh"
-    help     "Phones drop out for a moment. It only holds while the car's own Wi-Fi has not joined a network."
+    help     "Phones drop out for a moment. It only holds while the car's own Wi-Fi has not joined a network. Other channels: green menu."
 
 choice HOTSPOT_WIDTH
     label    "Hotspot width"

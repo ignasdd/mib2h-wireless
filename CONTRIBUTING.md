@@ -13,7 +13,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
 
 ## On the unit
 1. Check first, back up, then change. A failed install leaves the unit as it was; uninstalling gives everything back.
-2. On after a first install, on every train: Android Auto, CarPlay (on trains with a picture), start by itself, the direct connection and the settings page; who installs this wants it (owner, 2026-12-28). Both wait and the first phone wins: only `first_phone.h` decides that. A later install keeps the choices made. Every feature has a switch, and a start that doesn't last stops the next ones.
+2. On after a first install, on every train: Android Auto, CarPlay (on trains with a picture), start by itself, the direct connection and the settings page; who installs this wants it (owner, 2026-12-28). Both wait and the first phone wins: only `first_phone.h` decides that. A later install keeps the choices made. Every feature has a switch, and after three starts that don't last one is left out.
 3. One file per train in `card/units/`, from its firmware. Without the firmware only with a size check before every use, and listed in the guard. Any other train, or a file of another size: change nothing.
 4. The unit's shell is pdksh 5.2.14: `tools/unit_shell_lint.py` and `tools/check_scripts.py` must pass. No
    `printf cmp diff find sort cut stat tr` there. `/tmp` is memory: no folders, no renames.
@@ -29,7 +29,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
 
 ## Privacy and what stays out
 8. The hotspot's name and password are never logged, and shown only on the unit's own screen. No VIN, phone name,
-   MAC or serial number in the repository, issues or logs.
+   MAC or serial number in the repository, issues or logs. `status.sh` takes phone names and the hotspot's name and address out of what it copies.
 9. No firmware files, unit programs or logs from cars. Addresses and sizes as facts are fine.
 10. No activation of Android Auto or CarPlay, no activation codes, no software Apple identity.
 11. Code only from projects with a licence that fits GPL-3.0, credited in the file and in `REFERENCES.md`.
