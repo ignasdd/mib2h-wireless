@@ -29,6 +29,21 @@ of these with full source that others have already moved to a second and third f
 "49 by name": every factory function the part calls is named in that train's factory CarPlay library. That it behaves the
 same is only known where a car ran it: `P4512_1`, `K4525`, `K3342_1` for chrzanowy's, `K4525` for devkapa's.
 
+## Factory first
+
+Decided 2026-12-28 (owner): use what the unit already has, and write our own only where it has nothing. Read from 60 firmwares with CarPlay,
+nothing here has run in a car. "On all" means the name is there, not yet that it behaves the same.
+
+| Job | What the unit has | Now | Plan |
+|---|---|---|---|
+| Android Auto | its own program, with an exported `Transport` class on all | used, through a virtual USB phone | feed the stream straight into it; the virtual phone stays as the spare |
+| CarPlay receiver | `dio_manager` + `libairplay.so` 210.81 on all, 18 builds; it knows a Wi-Fi interface | our own `airplayd` | compare on all trains, then redirect it if one way fits |
+| Start, stop, watchdog, retries | `smartphone_integrator`; its settings file names each program, its folder and its environment | our own supervisor for CarPlay | let it start the wireless one too |
+| Telling the menus a phone is there | the interface has `CONNECTIONTYPE_WLAN`; a `FakeConnectDevice` job on all | a hook class, 18 trains | find out whether they work without an address per train |
+| Song, calls, position | the iAP2 driver `mm-ipod`; its transports are USB only | our own `wlcpd` | later: an adapter |
+| Hotspot, addresses, Bonjour, firewall, Bluetooth, Apple chip, picture, sound | all there | used | keep |
+| AAC and Opus sound, ChaCha20, Wi-Fi pairing | no decoder found by name; OpenSSL 1.0.2 (Golf) is too old | our own | keep |
+
 ## Left out
 
 - luka-dev's `wireless/vendor/carplay/sdk/` (Apple's files, MFi terms), any software Apple identity, omonob's binaries.
