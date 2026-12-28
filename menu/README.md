@@ -2,13 +2,14 @@
 
 The picture test of wireless CarPlay uses four pieces of
 [chrzanowy/mhi2-wireless-carplay](https://github.com/chrzanowy/mhi2-wireless-carplay) (GPL-3.0-or-later), commit `a1b9937`:
-three programs, unchanged, and `hmi/`, the part inside the unit's menu software. None of them is in this repository, because
+three programs, unchanged but for the cockpit part of `airplayd`, and `hmi/`, the part inside the unit's menu software. None of them is in this repository, because
 the menu part contains one patched class of the unit's software, and programs don't belong in git (rule 9).
 
 ## Building a card with them
 
-1. Build `airplayd`, `wlcpd` and `wlcp-bonjour` with the scripts of that project. Put them in one folder with a folder `LICENSES`.
-   `menu/receiver.sha256` says which builds we use: they are byte for byte the ones chrzanowy publishes.
+1. Build `airplayd`, `wlcpd` and `wlcp-bonjour` with the scripts of that project, `airplayd` with
+   `bash cockpit/build.sh <clone> <new folder> [folder with the three source archives]`. Put them in one folder with a folder `LICENSES`.
+   `menu/receiver.sha256` says which builds we use: the other two are byte for byte the ones chrzanowy publishes.
 2. The menu part, tested for each train in `menu/trains.json`:
    `CHRZ=... EXT=... ASM_DIR=... bash menu/build.sh <list>` (see the script's first lines). The list names a converted
    `lsd.jar` per train, which you make from your own unit's or firmware's `lsd.jxe`.
@@ -22,7 +23,7 @@ the menu part contains one patched class of the unit's software, and programs do
 |---|---|---|
 | `eu` | P4521, P4518, P4526, K4522, P4193, P4517, P4709, P0841, P1102 | yes |
 | `us` | P3659 | yes |
-| `old` | P0627, P3301, P3302, K3332, K3333, K3342, K3343 | no: their firewall opens one port, the picture needs three |
+| `old` | P0627, P3301, P3302, K3332, K3333, K3342, K3343 | yes |
 
 Audi and Porsche have another CarPlay class: no menu part yet.
 

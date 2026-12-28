@@ -1,11 +1,13 @@
 Wireless CarPlay on this card: where it comes from
 ==================================================
-airplayd, wlcpd, wlcp-bonjour (cp/) are built, unchanged, from
+airplayd, wlcpd, wlcp-bonjour (cp/) are built from
   https://github.com/chrzanowy/mhi2-wireless-carplay  commit a1b9937  (GPL-3.0-or-later)
+  Unchanged but for one part of airplayd: cluster/src/cluster_producer.[ch] are cockpit/cluster_producer.[ch] of
+  https://github.com/mib2h/mib2h-wireless  (GPL-3.0), built with cockpit/build.sh of the same project.
   Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
   Timing code from UxPlay (https://github.com/FDH2/UxPlay), LGPL-2.1-or-later.
   airplayd contains libsodium 1.0.20 (ISC), Opus 1.5.2 (BSD) and FAAD2 2.11.4 (GPL-2.0-or-later).
   The sources of these three: NOTICE-mhi2-wireless-carplay.txt names the files and their checksums.
-menu/eu.jar, menu/us.jar: the same project's hmi/, with the five changes in menu/change.py of
+menu/eu.jar, menu/us.jar, menu/old.jar: the same project's hmi/, with the five changes in menu/change.py of
   https://github.com/mib2h/mib2h-wireless  (GPL-3.0)
 Everything else on this card: https://github.com/mib2h/mib2h-wireless (GPL-3.0; iap2/ from chrzanowy's project).

@@ -18,9 +18,11 @@ grep -rnE '^[^#]*\bmv [^|;&]*/tmp/' card && bad "rename in /tmp (rule 4)"
 grep -rnE '/fs/(sd[ab]|usb)[0-9]' card --include='*.sh' | grep -vE '^card/final/|:[0-9]+: *#' && bad "fixed card path (rule 5)"
 grep -q 'aabt/|\\"$D/|' card/install.sh || bad "install.sh no longer points the menu at the card it ran from (rule 5)"
 
-# rule 6: the command that hangs the hotspot, and no firewall change
+# rule 6: the command that hangs the hotspot; the firewall is changed by ports.sh alone, in its files, never while it runs
 grep -rnE 'sys_cfg_scan_channels' card ./*.c ./*.h | grep -vE '^[^:]*:[0-9]+: *(#|\*|/\*)|[Nn]ever' && bad "sys_cfg_scan_channels (rule 6)"
-grep -rnE 'pfctl' card | grep -vE ':[0-9]+: *#|pfctl -v -s rules' && bad "a firewall command: ask first (rule 6)"
+grep -rnE 'pfctl|\$PF ' card | grep -vE ':[0-9]+: *#|pfctl -v -s rules|ports.sh:[0-9]+:(PF=|parses\(\) \{ \$PF -nf|        \$PF -s rules)' && bad "a firewall command: ask first (rule 6)"
+grep -rlE 'pf[^ ]*\.conf' card --include='*.sh' | grep -v '^card/cp/ports\.sh$' && bad "the firewall's files are changed outside card/cp/ports.sh (rule 6)"
+[ "$(sed -n 's/^RULE=.*port \([0-9:]*\) .*/\1/p' card/cp/ports.sh)" = 7510:7514 ] || bad "ports.sh opens other ports than start.sh uses (rule 6)"
 
 # rule 7: every setting on the page can be set, and has its row in the green menu
 N=0
@@ -45,6 +47,7 @@ for L in $(grep -rhoE '/tmp/[A-Za-z0-9_.-]+\.log|WLAA_DIR "/[a-z_]+\.log' card .
         wcp.log) grep -q 'st.st_size > LOG_CAP' wcp_bt.c || bad "$L lost its cap" ;;
         wlaa_direct.log) grep -q 'st.st_size < 32768' wlaa_direct.c || bad "$L lost its cap" ;;
         aabt.log|wlaa.log|wlaa_wifi.log|wlaa_hotspot.log|dnsmasq.log) ;;
+        carplay_cluster.log) grep -q '> /tmp/carplay_cluster.log' card/cp/start.sh || bad "$L is no longer started over (rule 8)" ;;  # the cluster map's own
         mib-settings.log) ;;      # the settings page's own, capped in its mset.sh; only copied here
         *) bad "$L: how is it kept small? List it here (rule 8)" ;;
     esac
@@ -84,10 +87,9 @@ grep -rlE 'lsd\.sh' card --include='*.sh' | grep -vE '^card/cp/(menu|start)\.sh$
 grep -rnE '(>|mv|cp|sed -i)[^|;#]*lsd\.sh( |"|$)' card --include='*.sh' && bad "lsd.sh is changed outside scripts/lsd_jar.sh (rule 13)"
 for f in card/units/*.conf; do
     M=$(sed -n 's/^CP_MENU=//p' "$f"); Z=$(sed -n 's/^LSD_SIZE=//p' "$f")
-    case "$M:$Z" in :) ;; eu:5[0-9][0-9][0-9][0-9][0-9][0-9][0-9]|us:5[0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) bad "$f: CP_MENU and LSD_SIZE go together (rule 13)" ;; esac
-    if [ -n "$M" ] && ! grep -q '^AP_PORT=7501$' "$f"; then bad "$f: the picture needs the three open ports (rule 3)"; fi
+    case "$M:$Z" in :) ;; eu:[45][0-9][0-9][0-9][0-9][0-9][0-9][0-9]|us:5[0-9][0-9][0-9][0-9][0-9][0-9][0-9]|old:[45][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) bad "$f: CP_MENU and LSD_SIZE go together (rule 13)" ;; esac
 done
-[ "$(grep -l '^CP_MENU=' card/units/*.conf | wc -l | sed 's/ //g')" = 11 ] || bad "11 trains have a menu part: change menu/README.md and the README too (rule 13)"
+[ "$(grep -l '^CP_MENU=' card/units/*.conf | wc -l | sed 's/ //g')" = 18 ] || bad "18 trains have a menu part: change menu/README.md and the README too (rule 13)"
 for f in scripts/lsd_jar.sh tests/lsd_jar_test.sh; do
     r=../mibtoolbox/release/repo; if [ -f "$r/$f" ] && ! cmp -s "$r/$f" "$f"; then echo "NOTE: $f differs from $r"; fi
 done

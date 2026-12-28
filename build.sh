@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 mkdir -p build
 sh tests/guards.sh
+bash cockpit/test.sh | tail -1
 bash tests/lsd_jar_test.sh | tail -1
 cc -Wall -Wextra -o build/aabt_host_test aabt_host_test.c -lpthread
 build/aabt_host_test; rm -f /tmp/aabt.log
@@ -54,7 +55,7 @@ ZIP=aabt-step2b
 if [ -n "${RECEIVER:-}" ]; then
     (cd "$RECEIVER" && shasum -a 256 -c "$ROOT/menu/receiver.sha256")
     cp "$RECEIVER/airplayd" "$RECEIVER/wlcpd" "$RECEIVER/wlcp-bonjour" "$OUT/aabt/cp/"
-    mkdir -p "$OUT/aabt/cp/menu"; cp build/menu/eu.jar build/menu/us.jar "$OUT/aabt/cp/menu/"
+    mkdir -p "$OUT/aabt/cp/menu"; cp build/menu/eu.jar build/menu/us.jar build/menu/old.jar "$OUT/aabt/cp/menu/"
     cp -R "$RECEIVER/LICENSES" "$OUT/aabt/cp/LICENSES"; cp menu/SOURCE.txt "$OUT/aabt/cp/LICENSES/"
     ZIP=mib2h-wireless-carplay-test
 fi
@@ -94,12 +95,10 @@ python3 tools/unit_shell_lint.py "$OUT/aabt"
 python3 tools/unit_tool_options.py "$OUT/aabt"
 cp iap2/LICENSE "$OUT/aabt/LICENSE-GPL3.txt"
 python3 make_metainfo.py "$OUT" "$(date +%y%m%d%H%M)"
-# every part in a container of its own, all at once; each one reports, then any failure stops the build
-PIDS=
-for part in main switches direct carplay "trains 1" "trains 2" "trains 3" "page 1" "page 2" "page 3"; do
-    docker run --rm --init --platform linux/amd64 -v "$ROOT":/w:ro -v "${LSDS:-$ROOT/tests}":/lsds:ro mib-unit-sim:3 sh /w/card_test.sh $part & PIDS="$PIDS $!"
-done
-BAD=0; for p in $PIDS; do wait "$p" || BAD=1; done
+# every part in a container of its own, four at a time (JOBS); each one reports, then any failure stops the build
+BAD=0; export ROOT LSDS=${LSDS:-$ROOT/tests}
+printf '%s\n' main switches direct carplay "trains 1" "trains 2" "trains 3" "page 1" "page 2" "page 3" | xargs -P "${JOBS:-4}" -I{} \
+    bash -c 'docker run --rm --init --platform linux/amd64 -v "$ROOT":/w:ro -v "$LSDS":/lsds:ro mib-unit-sim:3 sh /w/card_test.sh $1 < /dev/null' _ {} || BAD=1
 [ $BAD -eq 0 ] || { echo "REJECTED: a card test failed"; exit 1; }
 wait $HOT; wait $WCP
 (cd "$OUT" && rm -f "../$ZIP.zip" && zip -qr -X "../$ZIP.zip" . -x '*.DS_Store')

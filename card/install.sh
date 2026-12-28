@@ -14,12 +14,13 @@ A=/mnt/app/eso/aabt
 E=/mnt/app/eso/hmi/engdefs/aabt.esd
 LOG="$D/install.log"
 say() { echo "$*"; echo "$*" >> "$LOG"; }
-NEW_FAC=0
+NEW_FAC=0; NEW_PORTS=0
 finish() { app_mount_finish; }
 # A failed first install takes its own files away again: the factory btstack was never moved.
 undo()
 {
     rm -f "$B.aabt-new"
+    if [ $NEW_PORTS -eq 1 ]; then sh "$D/cp/ports.sh" close; fi
     if [ "$NEW_FAC" -eq 1 ]; then rm -f "$FAC"; rm -rf "$A"; rm -f /mnt/app/eso/hmi/lsd/mibsettings/apps/mib2h-wireless.*; fi
     sync
 }
@@ -48,7 +49,7 @@ TESTED=no; CP_MENU=
 BAK="$D/backup/btstack.$TRAIN"      # one card may visit several cars
 for f in libaabt_probe.so devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh btstack_wrapper.sh aabt.esd lib_app_mount.sh \
     wlaa_stop.sh switch.sh wifi_mode.sh page.sh page_set.sh hotspot_switch.sh hotspot_radio.sh hotspot_new.sh hotspot_old.sh mib2h-wireless.msd mib2h-wireless.idx \
-    settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh; do
+    settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh cp/ports.sh; do
     if [ ! -f "$D/$f" ]; then say "Missing $D/$f. Nothing changed."; exit 1; fi
 done
 
@@ -97,6 +98,14 @@ if [ ! -f "$FAC" ]; then
     NEW_FAC=1
 fi
 chmod 755 "$FAC"
+# CarPlay's ports in the car's firewall, checked and backed up first. Without them there is no CarPlay part.
+if [ $PICTURE -eq 1 ]; then
+    if sh "$D/cp/ports.sh" open "$D/backup/firewall.$TRAIN" > /tmp/wcp.ports 2>&1; then
+        if ! grep already /tmp/wcp.ports > /dev/null; then NEW_PORTS=1; fi
+    else PICTURE=0; fi
+    say "`cat /tmp/wcp.ports`"
+    if [ $PICTURE -eq 0 ]; then say "So CarPlay is left out; Android Auto is installed."; fi
+fi
 # 2. Test files.
 mkdir -p "$A"
 put()    # <file on the card> <name on the unit>
@@ -115,7 +124,7 @@ done
 # CarPlay's picture (step 2): only when its programs are on this card, on trains they were made for.
 if [ $PUT -eq 1 ] && [ $PICTURE -eq 1 ]; then
     mkdir -p "$A/cp"
-    for f in airplayd wlcpd wlcp-bonjour start.sh menu.sh lsd_jar.sh; do
+    for f in airplayd wlcpd wlcp-bonjour start.sh menu.sh lsd_jar.sh ports.sh; do
         if [ $PUT -eq 1 ] && ! put "$D/cp/$f" cp/$f; then PUT=0; fi
     done
     if [ $PUT -eq 1 ] && ! put "$D/cp/menu/$CP_MENU.jar" cp/menu.jar; then PUT=0; fi
@@ -123,6 +132,7 @@ elif [ $PUT -eq 1 ] && [ -d "$A/cp" ]; then
     if sh "$D/cp/menu.sh" off && mount -uw "$APP_MOUNT" 2>/dev/null; then rm -rf "$A/cp"
     else say "CarPlay's menu part could not be taken away: uninstall, then install again."; fi
 fi
+if [ $PICTURE -eq 0 ]; then sh "$D/cp/ports.sh" close; fi
 # A first install switches Android Auto and "Start by itself" on: who installs this wants it (owner, 2026-12-28).
 # CarPlay is the other choice, only one of the two can run. A later install keeps the choices made.
 if [ $PUT -eq 1 ] && [ $FIRST -eq 1 ]; then : > "$A/autostart" || PUT=0; fi
