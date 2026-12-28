@@ -54,7 +54,9 @@ static inline int d_send(int s, uint32_t value, int fd)
     h.msg_iov = &v; h.msg_iovlen = 1;
     if (fd >= 0) {
         struct cmsghdr *p;
-        h.msg_control = c.b; h.msg_controllen = CMSG_SPACE(sizeof fd);
+        /* io-pkt refuses (EINVAL) unless this equals cmsg_len exactly: not CMSG_SPACE, which is
+         * 24 for 20 where the unit aligns to 8 (Golf P4521, 2026-12-28, unp_internalize). */
+        h.msg_control = c.b; h.msg_controllen = CMSG_LEN(sizeof fd);
         p = CMSG_FIRSTHDR(&h);
         p->cmsg_level = SOL_SOCKET; p->cmsg_type = SCM_RIGHTS; p->cmsg_len = CMSG_LEN(sizeof fd);
         memcpy(CMSG_DATA(p), &fd, sizeof fd);

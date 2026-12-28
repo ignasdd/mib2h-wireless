@@ -8,6 +8,7 @@ bad() { FAILS=$((FAILS + 1)); echo "FAIL: $*"; }
 # rule 4: the unit's shell and its commands
 python3 tools/check_scripts.py card && python3 tools/check_scripts.py direct/card || bad "commands (rule 4)"
 python3 tools/unit_shell_lint.py card scripts direct/card || bad "unit shell (rule 4)"
+! grep -v "\*" wlaa_direct.h | grep -q "msg_controllen = CMSG_SPACE" || bad "wlaa_direct.h: io-pkt wants msg_controllen = CMSG_LEN (Golf, 2026-12-28)"
 python3 tools/unit_tool_options.py card || bad "options of the unit's tools (rule 4)"
 sh tests/unit_shell_lint_test.sh > /dev/null || bad "the shell linter's own test"
 grep -rnE '^[^#]*\bmv [^|;&]*/tmp/' card && bad "rename in /tmp (rule 4)"
