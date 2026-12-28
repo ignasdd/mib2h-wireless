@@ -45,7 +45,7 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 
 54 trains are on the card; the install refuses every other one. **Two VW Golfs have run it: `P4521` (Android Auto) and `K4525` (both).** The others
 were compared with the Golf's firmware file by file (`tools/make_units.py`). After a first install Android
-Auto and "Start by itself" are on, on every train; CarPlay is off, because only one of the two can run. A train is the firmware name without the last `_1` or `_2`.
+Auto and "Start by itself" are on, on every train, and CarPlay on the 18 trains that show its picture; the first phone wins. A train is the firmware name without the last `_1` or `_2`.
 
 | Make | Trains (`MHI2_...`) |
 |---|---|
@@ -68,7 +68,7 @@ Test cards are under [Releases](https://github.com/mib2h/mib2h-wireless/releases
    Put it in the car: the update starts by itself (`aabt/update_result.txt` ends with "AABT_OK").
    **Keep the card**: it holds the backup.
 2. **Restart the unit** (hold the volume knob).
-3. **Nothing to switch on.** Wireless Android Auto and "Start by itself" are on after a first install; both are on the settings page
+3. **Nothing to switch on.** Wireless Android Auto, CarPlay (on the trains of [Testing CarPlay](#testing-carplay)) and "Start by itself" are on after a first install; all are on the settings page
    (Wireless) and in the green menu (Wireless > WirelessSettings). Coming from an earlier test card? Your switches stay as they were.
 4. **Phone.** If it has known this car before, forget the car everywhere first: in Bluetooth, in Android Auto
    ("Previously connected cars") and the saved hotspot in Wi-Fi. Then pair it again. Without this the first connection
@@ -88,8 +88,9 @@ You need an iPhone, CarPlay that already works with a cable, and one of these tr
 `P3659` (USA), `P0627`, `P0841`, `P1102` (China); Skoda `P4518`, `P4526`, `K3333`, `K3343`; SEAT `K4522`, `P3302`, `P4193`, `P4517`, `P4709`. No other wireless CarPlay may be installed.
 
 1. Do steps 1 and 2 above.
-2. Green menu > Wireless > WirelessSettings > "2. Android Auto" must be **off**: it is on after a first install, and only one of the two can run for now.
-3. Same menu, "3. CarPlay (test)": **on**. This also adds CarPlay's part to the unit's menu software.
+2. Nothing to switch on after a first install. Coming from an earlier test card: green menu > Wireless > WirelessSettings,
+   "2. Android Auto" and "3. CarPlay (test)" both **on**. CarPlay's row also adds its part to the unit's menu software.
+3. Keep Android phones that know this car away for the first try (Bluetooth off): the first phone wins.
 4. Restart the unit (hold the volume knob).
 5. iPhone: unplug the cable. Settings > General > CarPlay: forget this car. Settings > Bluetooth: forget the car. Then pair it again.
    Bluetooth and Wi-Fi on, phone unlocked.
@@ -144,7 +145,7 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 |---|---|---|
 | 1. Start by itself | **on** | after a restart |
 | 2. Android Auto | **on** | after a restart |
-| 3. CarPlay (test) | off | after a restart |
+| 3. CarPlay (test) | **on** where it has a picture (18 trains), else off | after a restart |
 | 4. Car's own Wi-Fi: normal / paused / off | paused while a phone is connected | at once |
 | 5. Hotspot | as it was; Start switches it on | at once |
 | 6. / 7. Hotspot: new name and password / old ones back | as it was | after a restart |
@@ -160,7 +161,11 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's
   Apple chip and gives the iPhone the hotspot. On the 18 trains of [Testing CarPlay](#testing-carplay) the picture follows, if the
   card has the receiver on it. Elsewhere nothing opens after that yet. Switching it on adds one line to the unit's `lsd.sh` (the start of its
-  menu software) and one file; switching it off, or uninstalling, takes both away again. Android Auto and CarPlay can't run at the same time yet.
+  menu software) and one file; switching it off, or uninstalling, takes both away again.
+
+- **Both on:** the first phone wins. Android Auto and CarPlay both wait; when one has a phone, the other steps aside, and it waits
+  again about half a minute after that phone has left. If the second phone does nothing then, switch its Bluetooth off and on.
+  A phone that connects over Bluetooth but doesn't start gives up its turn after 45 seconds. Don't want one of the two? Switch it off (row 2 or 3).
 
 ## The hotspot
 

@@ -167,8 +167,8 @@ Only for units whose own CarPlay is already active. Nothing here unlocks it.
   the script checks that each file has the one known place, and otherwise leaves all of them alone and CarPlay out.
 - **The map in the cockpit** (`cockpit/README.md`): the receiver takes the iPhone's second screen and hands it to the cluster map's player,
   exactly as CarPlay over the cable does. Size, free area and view come from what the cluster map's installer wrote.
-- One or the other: both want the unit's one screen and sound. CarPlay refuses to start while wireless Android Auto is loaded,
-  until the unit restarts. It also refuses while the cable's CarPlay runs or another wireless CarPlay is installed.
+- **The first phone wins** (`first_phone.h`, 2026-12-28, not yet car-tested): both want the unit's one screen and sound, so the library in
+  btstack, which makes both offers, lets one through at a time. Nothing in it depends on the train. CarPlay refuses while the cable's CarPlay runs or another wireless CarPlay is installed.
 - **Which trains:** the 18 VW, Skoda and SEAT ones with a menu part (`CP_MENU`: `eu`, `us` or `old`). The other 36, Audi and Porsche, have another
   CarPlay class in their menu software and need a menu part of their own: the next step. Ports, receiver and the cockpit's map are the same there.
 - First test: picture only. No sound, no touch. A train needs `CP_WIDTH`, `CP_HEIGHT` and the same in mm in its `.conf`.

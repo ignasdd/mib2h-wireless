@@ -76,8 +76,8 @@ MAP=/eso/lib/gal_dualscreen/libgal_hook.so
 { echo '#!/bin/sh'; echo 'echo "/dev/a 1404880 912191 492689 65% /mnt/app/"; echo "/dev/b 4000 3428 572 86% /mnt/system/"'; } > /bin/df
 both()    # <preload in the start-up file>
 {
-    rm -rf /tmp/ro_* /mnt/system; mkdir -p /mnt/system/etc/eso/production; unit; helper
-    printf '{\n "children": {\n  "gal": { "envs":["LD_PRELOAD=%s", "GAL_DUALSCREEN_ENABLE=1"] }\n }\n}\n' "$1" > $J
+    rm -rf /tmp/ro_* /mnt/system; unit; helper; mkdir -p /mnt/system/etc/eso/production
+    { echo '{'; echo ' "children": {'; echo "  \"gal\": { \"envs\":[\"LD_PRELOAD=$1\", \"GAL_DUALSCREEN_ENABLE=1\"] }"; echo ' }'; echo '}'; } > $J
     { echo '#!/bin/sh'; echo 'if [ -n "$WLAA_DIRECT_CHECK" ]; then echo "wlaa_direct loaded"; echo "wlaa_direct loaded"; fi'; echo '[ -s "$2" ]'; } > /mnt/app/eso/bin/jsonlint; chmod 755 /mnt/app/eso/bin/jsonlint
     cp $J /tmp/j0; snap > /tmp/s0
 }
@@ -112,7 +112,7 @@ progs()
 {
     { echo '#!/bin/sh'; echo 'trap "exit 0" TERM'; echo 'n=`basename $0`; [ "$1" = -n ] && { [ -f /tmp/sim_bad_$n ] && exit 2; exit 0; }'
       echo 'echo "$n" >> /tmp/cp_runs; cp $2 /tmp/seen_$n; ls -l $2 >> /tmp/cp_modes'
-      echo '[ "$n" = airplayd ] && [ ! -f /tmp/sim_deaf ] && echo state=listening > /ramdisk/wlcp/receiver-state'
+      echo '[ "$n" = airplayd ] && [ ! -f /tmp/sim_deaf ] && { if [ -f /tmp/sim_yield ]; then echo state=yielded; else echo state=listening; fi; } > /ramdisk/wlcp/receiver-state'
       echo 'while [ ! -f /tmp/sim_end_$n ]; do sleep 0.1; done'; } > $1/$2
     chmod 755 $1/$2
 }
@@ -124,7 +124,10 @@ L=/mnt/app/eso/hmi/lsd/lsd.sh; JAR=/mnt/app/eso/hmi/lsd/jars/WirelessCarPlay.jar
 restart() { sed -n 's|.*BASE_DIR\(/lsd/jars/.*\)"|\1|p' $L > /tmp/sim_j9; }
 { echo '#!/bin/sh'; echo 'echo "$MDNS_DIRECTLINK_IFACE" >> /tmp/md_runs'; } > /tmp/mdnsd_sim; chmod 755 /bin/pidin /tmp/mdnsd_sim
 AABT_MDNSD=/tmp/mdnsd_sim; AABT_BT_WAIT=1; AABT_HOTSPOT_WAIT=0; AABT_STEP=0.2; export AABT_STEP AABT_MDNSD AABT_BT_WAIT AABT_HOTSPOT_WAIT
+rm -f $A/unit.conf          # as on a unit that never had it
 sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ -x $A/cp/start.sh ] && [ -x $A/cp/airplayd ] && [ -x $A/cp/wlcpd ] && [ -x $A/cp/wlcp-bonjour ] && ok || { bad "picture test installed"; cat /tmp/out; }; rm $A/autostart
+[ -f $A/cp_on ] && [ ! -f $A/aa_off ] && [ -f $JAR ] && [ `grep -c WirelessCarPlay $L` -eq 1 ] && grep -q '^CarPlay: on' /tmp/out && ok || { bad "a first install: CarPlay on, beside Android Auto"; cat /tmp/out; }
+sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ ! -f $A/cp_on ] && ok || { bad "CarPlay switched off"; cat /tmp/out; }
 # our line in the car's firewall: in all four files or in none, backed up, once, and gone again to the byte
 E4=/mnt/system/etc; [ "`grep -c '7510:7514.*# mib2h-wireless$' $E4/pf.conf`$( grep -l mib2h $E4/pf*.conf | wc -l | $T/tr -d ' ')" = 14 ] && [ "`ls $D/backup/firewall.*/ | wc -l | $T/tr -d ' '`" = 4 ] && ok || bad "our line in four files, four backups"
 [ "`awk '/7510:7514/ { getline; print }' $E4/pf.conf`" = 'block in quick on $wlan_if from any to ($wlan_if)' ] && ok || bad "our line stands before the car's own block"
@@ -137,11 +140,11 @@ echo 'block in quick on $wlan_if from any to ($wlan_if)' >> $E4/pf.ppp0.conf; pf
 sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ ! -d $A/cp ] && grep -q 'CarPlay is left out' /tmp/out && ok || { bad "unknown firewall: Android Auto alone"; cat /tmp/out; }
 pfconf pf.ppp0 > $E4/pf.ppp0.conf; echo 60 > /tmp/sim_free_sys; pfsnap > /tmp/ps0; sh $D/cp/ports.sh open /tmp/pb > /tmp/out; [ $? -ne 0 ] && pfsnap > /tmp/ps1 && $T/cmp -s /tmp/ps0 /tmp/ps1 && grep -q "60 KB free" /tmp/out && ok || bad "no room for the firewall files: nothing changes"; rm /tmp/sim_free_sys; sh $D/install.sh > /dev/null 2>&1; [ -x $A/cp/ports.sh ] && sh $A/cp/ports.sh live && [ "`grep -l mib2h $E4/pf*.conf | wc -l | $T/tr -d ' '`" = 4 ] && ok || bad "known again: CarPlay is back"
 # the menu part: only when CarPlay is switched on, checked first, and gone again
-[ ! -f $JAR ] && ! grep -q WirelessCarPlay $L && ok || bad "installing alone adds nothing to the menu software"
+[ ! -f $JAR ] && ! grep -q WirelessCarPlay $L && ok || bad "CarPlay off, installed again: nothing in the menu software"
 cp $L /tmp/lsd0; lsdsize 55840542; sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -ne 0 ] && [ ! -f $A/cp_on ] && [ ! -f $JAR ] && $T/cmp -s $L /tmp/lsd0 && grep -q 'stays off' /tmp/out && ok || { bad "another menu software"; cat /tmp/out; }
 lsdsize 55840541; echo 1000 > /tmp/sim_free; sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -ne 0 ] && [ ! -f $A/cp_on ] && $T/cmp -s $L /tmp/lsd0 && ok || bad "menu part: no room"; rm /tmp/sim_free
 sed 's/^\$J9 /J9 /' /tmp/lsd0 > $L; cp $L /tmp/lsd1; sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -ne 0 ] && [ ! -f $A/cp_on ] && [ ! -f $JAR ] && $T/cmp -s $L /tmp/lsd1 && ok || { bad "menu part: unknown start script"; cat /tmp/out; }
-cp /tmp/lsd0 $L; sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ -f $A/cp_on ] && $T/cmp -s $JAR $D/cp/menu/eu.jar && grep -q 'switch Android Auto off too' /tmp/out && ok || { bad "CarPlay on adds the menu part"; cat /tmp/out; }
+cp /tmp/lsd0 $L; sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ -f $A/cp_on ] && $T/cmp -s $JAR $D/cp/menu/eu.jar && grep -q 'CarPlay: ON' /tmp/out && ok || { bad "CarPlay on adds the menu part"; cat /tmp/out; }
 $T/diff /tmp/lsd0 $L | grep '^[<>]' > /tmp/d; [ "`cat /tmp/d`" = '> BOOTCLASSPATH="$BOOTCLASSPATH -Xbootclasspath/p:$BASE_DIR/lsd/jars/WirelessCarPlay.jar"' ] && ok || { bad "one line in lsd.sh"; cat /tmp/d; }
 for f in BT_DELETE_WATCH_OFF BT_PRIO_OFF SI_SEED_OFF HMI_APP_DISABLED; do [ -f $MP/$f ] && ok || bad "menu part: $f"; done
 rm -rf $R; sh $A/page.sh; [ -f $R/log-space-ok ] && ok || bad "menu part may log from the start of the unit"
@@ -158,7 +161,6 @@ new; : > /tmp/sim_j9; refuse 'restart the unit first'
 sh $A/cp/menu.sh off; new; refuse 'menu part is missing'; sh $A/cp/menu.sh on; restart
 new; echo "99 mnt/app/eso/bin/apps/dio_manager" > /tmp/sim_ps; refuse 'over the cable is running'
 rm /tmp/sim_ps; st; [ $? -eq 0 ] && ok || { bad "tried again after the cable"; cat /tmp/out; }
-new; : > /tmp/wlaa.loaded; refuse "can't run beside CarPlay"
 new; mkdir -p /mnt/app/wlcp; refuse 'Another wireless CarPlay'; rmdir /mnt/app/wlcp
 new; rm /tmp/wlaa.key; refuse 'name or password is not known'
 new; rm /tmp/wcp.bt; refuse 'Bluetooth address is not known'
@@ -195,6 +197,11 @@ grep -qF 'alt_url = maps:/car/instrumentcluster/map?showSpeedLimit=user&showComp
 echo instructioncard > $MB-nav.surface; new; st; grep -q '^alt_url = maps:/car/instrumentcluster/instructioncard$' /tmp/seen_airplayd && ok || bad "card only: no options"
 rm -rf $CMD $SI /mnt/app/root/mibr-carplay111* /tmp/cm_runs; new; st
 st; [ $? -eq 0 ] && [ `wc -l < /tmp/cp_runs` -eq 3 ] && ok || bad "started once only"
+# the first phone wins: it starts beside Android Auto, also while that one has a phone; both programs look at our flag
+for f in seen_airplayd seen_wlcpd; do [ "`grep '^wired_ipod_dev' /tmp/$f`" = 'wired_ipod_dev = /tmp/wcp.hold' ] && ok || bad "$f: steps aside for Android Auto"; done
+new; : > /tmp/wlaa.loaded; : > /tmp/sim_yield; st; [ $? -eq 0 ] && grep -q 'another phone has the car' /tmp/out && [ ! -f /tmp/wcp.stop ] && [ ! -f $R/receiver-ready ] && [ "`cat /tmp/wcp.ready`" = 57342 ] && ok || { bad "started while Android Auto has a phone"; cat /tmp/out; }
+rm -f /tmp/sim_yield; echo state=listening > $R/receiver-state; sleep 1; [ -f $R/receiver-ready ] && ok || bad "that phone has left: CarPlay waits for an iPhone again"
+new; st
 rm $R/receiver-state; sleep 1; [ ! -f $R/receiver-ready ] && ok || bad "receiver yields: no iPhone is called"
 echo state=listening > $R/receiver-state; sleep 1; [ -f $R/receiver-ready ] && ok || bad "receiver back"
 echo "a line" > $MP/hmi.log; mkdir -p $R/hmi; echo state=NONE > $R/hmi/state
@@ -206,7 +213,7 @@ for n in airplayd wlcpd wlcp-bonjour; do new; st; : > /tmp/sim_end_$n; w=0; whil
 new; : > /tmp/sim_deaf; st; [ $? -ne 0 ] && grep -q 'does not listen' /tmp/out && ok || bad "a receiver that never listens"
 new; st; sh $D/uninstall.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ ! -d $A ] && [ ! -d $K ] && [ ! -d $R ] && is /tmp/s0 && ok || { bad "uninstall removes the picture test, its menu part and the pairing"; cat /tmp/out; $T/diff /tmp/s0 /tmp/now; }
 # it can't be taken out: nothing of ours goes, so that the line never names a missing file
-unit; helper; for n in airplayd wlcpd wlcp-bonjour; do progs $D/cp $n; done; mkdir -p $D/cp/menu; echo x > $D/cp/menu/eu.jar; sh $D/install.sh > /dev/null 2>&1; sh $D/cp_switch.sh > /dev/null 2>&1
+unit; helper; for n in airplayd wlcpd wlcp-bonjour; do progs $D/cp $n; done; mkdir -p $D/cp/menu; echo x > $D/cp/menu/eu.jar; sh $D/install.sh > /dev/null 2>&1
 grep -v '^\$J9 ' $L > /tmp/l; cp /tmp/l $L; sh $D/uninstall.sh > /tmp/out 2>&1; [ $? -ne 0 ] && [ -f $JAR ] && [ -d $A/cp ] && grep -q 'still there' /tmp/out && ok || { bad "menu part that can't be removed"; cat /tmp/out; }
 # a card without the programs put in later takes the picture test away again
 lsdsh > $L; : > $A/cp_on; sh $A/cp/menu.sh on; rm -rf $D/cp/airplayd; sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ ! -d $A/cp ] && [ ! -f $JAR ] && ! grep -q WirelessCarPlay $L && ok || { bad "back to a card without the picture"; cat /tmp/out; }
@@ -279,7 +286,7 @@ TRAIN_NOW=MHI2_ER_VWG13_K4525_1; fresh; lsdsize 55840540; sh $D/install.sh > /tm
 if [ -d /w/dist/aabt-step2b/aabt/cp/menu ]; then
     NOPIC=
     for o in cp-page page-cp; do
-        fresh; sh $D/install.sh > /tmp/out 2>&1; sh $D/cp_switch.sh >> /tmp/out 2>&1
+        fresh; sh $D/install.sh > /tmp/out 2>&1
         [ -f $A/cp_on ] && [ `grep -c 'WirelessCarPlay.jar"$' $L/lsd.sh` -eq 1 ] && [ `grep -c 'mib-settings' $L/lsd.sh` -eq 1 ] && ok || { bad "$o: page and CarPlay part"; cat /tmp/out; }
         if [ $o = page-cp ]; then sh $D/page_switch.sh > /tmp/out 2>&1; [ ! -d $P ] && [ `grep -c 'WirelessCarPlay.jar"$' $L/lsd.sh` -eq 1 ] && ok || { bad "$o: page off keeps CarPlay"; cat /tmp/out; }
         else sh $D/cp_switch.sh > /tmp/out 2>&1; [ -d $P ] && ! grep -q WirelessCarPlay $L/lsd.sh && ok || { bad "$o: CarPlay off keeps the page"; cat /tmp/out; }; fi
@@ -299,12 +306,12 @@ for f in $C/*.conf; do
     t=`val TRAIN $f`; SIZE=`val BTSTACK_SIZE $f`
     if [ "`val TESTED $f`" = yes ]; then [ "$t" = MHI2_ER_VWG13_P4521 ] && ok || bad "$t says it ran in a car"; continue; fi
     TRAIN_NOW=`echo $t | sed 's/_AU\([0-9]*\)X_/_AU\1x_/; s/_VW\([0-9]*\)X_/_VW\1x_/'`_1
-    unit; sh $D/install.sh > /tmp/out 2>&1
-    [ $? -eq 0 ] && $T/cmp -s $f $A/unit.conf && [ ! -f $A/aa_off ] && [ ! -f $A/cp_on ] && [ -f $A/autostart ] && [ -f $D/backup/btstack.$t ] && grep -q "NOT TESTED" /tmp/out && ok || { bad "$TRAIN_NOW installs, Android Auto on"; cat /tmp/out; }
+    unit; Z=`val LSD_SIZE $f`; if [ -n "$Z" ]; then lsdsize $Z; fi; sh $D/install.sh > /tmp/out 2>&1
+    [ $? -eq 0 ] && $T/cmp -s $f $A/unit.conf && [ ! -f $A/aa_off ] && [ -f $A/autostart ] && [ -f $D/backup/btstack.$t ] && grep -q "NOT TESTED" /tmp/out && ok || { bad "$TRAIN_NOW installs, Android Auto on"; cat /tmp/out; }
     if [ -d $D/cp/menu ]; then P="`val CP_MENU $f`"; case "$P" in eu|us) PORT=7501 ;; *) PORT=49152 ;; esac; [ "`val AP_PORT $f`" = $PORT ] && ok || bad "$t: Android Auto's port"
         N1=`grep -l '# mib2h-wireless$' /mnt/system/etc/pf*.conf | wc -l`; [ -n "$P" ] && N2=4 || N2=0; [ $N1 -eq $N2 ] && ok || bad "$t: $N1 firewall files have our line, not $N2"
-        if [ -n "$P" ]; then $T/cmp -s $D/cp/menu/$P.jar $A/cp/menu.jar && ok || bad "$t: its menu part"; lsdsize `val LSD_SIZE $f`; sh $D/cp_switch.sh > /tmp/out 2>&1; [ $? -eq 0 ] && grep -q WirelessCarPlay /mnt/app/eso/hmi/lsd/lsd.sh && ok || { bad "$t: CarPlay on"; cat /tmp/out; }
-        else [ ! -d $A/cp ] && ok || bad "$t: no picture there"; fi; fi
+        if [ -n "$P" ]; then $T/cmp -s $D/cp/menu/$P.jar $A/cp/menu.jar && ok || bad "$t: its menu part"; [ -f $A/cp_on ] && grep -q WirelessCarPlay /mnt/app/eso/hmi/lsd/lsd.sh && ok || { bad "$t: CarPlay on"; cat /tmp/out; }
+        else [ ! -d $A/cp ] && [ ! -f $A/cp_on ] && ok || bad "$t: no picture there"; fi; fi
     sh $D/uninstall.sh > /tmp/out 2>&1; is /tmp/s0 && ok || bad "$t: uninstall gives back the unit"; $T/cmp -s $B $D/backup/btstack.$t && [ ! -d $A ] && [ ! -f $B.aabt-factory ] && ok || { bad "$TRAIN_NOW uninstalls"; cat /tmp/out; }
 done
 [ $N -ge 54 ] && ok || bad "only $N trains on the card"
@@ -414,6 +421,7 @@ sh $D/status.sh > /tmp/out 2>&1; grep -q 'test installed' /tmp/out && grep -q 'n
 # start and stop: refusals first, and nothing on the unit changes
 A=/mnt/app/eso/aabt; snap > /tmp/s2
 st() { sh $D/wlaa_start.sh > /tmp/out 2>&1; }
+sh $D/cp_switch.sh > /dev/null 2>&1; snap > /tmp/s2     # Android Auto alone here: both together is the carplay part
 rm -f /tmp/aabt.started; st; [ $? -ne 0 ] && [ ! -f /tmp/mnt_args ] && grep -q 'restart the unit first' /tmp/out && ok || bad "start before the restart"
 : > /tmp/aabt.started; echo >> /sbin/io-usb; st; [ $? -ne 0 ] && [ ! -f /tmp/mnt_args ] && ok || bad "start on another USB program"
 head -c 130979 /dev/zero > /sbin/io-usb; : > /tmp/sim_nomount; st; [ $? -ne 0 ] && [ ! -f /tmp/wlaa.loaded ] && ok || bad "driver refused"

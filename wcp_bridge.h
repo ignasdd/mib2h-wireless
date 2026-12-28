@@ -8,7 +8,7 @@
  * (ec884348-cd41-40a2-9727-575d50bf1fd3). What the iPhone sends on the iAP2
  * channel goes to the helper over 127.0.0.1, and back. Nothing is read or
  * changed here. Records and event order as in chrzanowy/mhi2-wireless-carplay
- * bthook/ (GPL-3.0-or-later).
+ * bthook/ (GPL-3.0-or-later). Who may have the car: first_phone.h.
  */
 #define CP_READY  WLAA_DIR "/wcp.ready"     /* the helper: "<port>" */
 #define CP_BT     WLAA_DIR "/wcp.bt"        /* us: the car's own Bluetooth address, for the helper */
@@ -52,7 +52,8 @@ static void cp_callback(void *chan, uint8_t *p)
         pthread_mutex_lock(&cp_mx);
         cp_head = cp_tail = cp_lost = 0; cp_tx_busy = 0; cp_gen++; cp_open = 1;
         pthread_mutex_unlock(&cp_mx);
-        lg("CarPlay: channel open");
+        if (aa_busy()) { hold(1); lg("CarPlay: channel open; Android Auto has a phone, so this one waits"); }
+        else { claim(&cp_claim); lg("CarPlay: channel open"); }
         break;
     case 3: lg("CarPlay: the iPhone closes the channel"); break;
     case 4:
@@ -161,6 +162,22 @@ static int cp_store_address(const volatile uint8_t *a)
     return ok;
 }
 
+/* Every 2 s: whose turn is it? A phone that has waited gets it when the other has left. */
+static long next_turn;
+static void turns(void)
+{
+    char t[24];
+    int aa;
+    if (secs() < next_turn) return;
+    next_turn = secs() + 2;
+    aa = aa_busy();
+    if (aa_was && !aa && cp_open) { claim(&cp_claim); lg("CarPlay: Android Auto's phone has left, the iPhone's turn"); }
+    aa_was = aa;
+    hold(aa || access(CABLE_IPHONE, F_OK) == 0);
+    if (!aa && cp_busy()) { snprintf(t, sizeof t, "%ld\n", secs() - 1); put_file(CP_ACTIVE, t); }
+    else if (aa_waits && !aa) { lg("CarPlay's phone has left, the Android phone's turn"); aa_offer(chan_mem); }
+}
+
 static void *cp_thread(void *arg)
 {
     uint8_t *chan = (uint8_t *)cp_chan_mem;
@@ -187,6 +204,6 @@ static void *cp_thread(void *arg)
     if (rc != 0) { lg("CarPlay: iAP2 record not added (status %d), giving up", rc); return NULL; }
     for (i = 0, rc = -1; i < 36 && (rc = SDP_ADD(cp_rec2)) != 0; i++) sleep(5);
     lg("CarPlay: services offered on channel %d (second record status %d)", cp1_proto[sizeof cp1_proto - 1], rc);
-    for (;;) cp_round(&sock, &gen);
+    for (;;) { cp_round(&sock, &gen); turns(); }
     return NULL;
 }

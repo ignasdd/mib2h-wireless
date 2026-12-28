@@ -5,7 +5,7 @@
 #   airplayd      the receiver: pairing, picture, sound, microphone, touch
 #   wlcp-bonjour  says on the hotspot where the receiver is
 # Ports, the same on every train: TCP 7510 to 7514 (our line in the car's firewall, ports.sh) and UDP 49153 to
-# 49162, which the car's firewall leaves open. Android Auto and CarPlay: for now one or the other until a restart.
+# 49162, which the car's firewall leaves open. Android Auto and CarPlay both wait and the first phone wins: first_phone.h.
 # With the cluster map (mib2h-cluster-map) installed and its CarPlay map on, the iPhone also sends the cockpit's
 # map. The receiver hands it over as CarPlay over the cable does, so the cluster map's settings count for both.
 # One program ends: all are stopped, and no iPhone is taken until a restart.
@@ -31,7 +31,7 @@ end_all()
     echo 0 > /tmp/wcp.ready
     rm -f $R/receiver-ready
     for e in wlcp-bonjour wlcpd airplayd; do if alive $e; then kill $P 2>/dev/null; fi; done
-    rm -f $R/*.conf
+    rm -f $R/*.conf $R/hmi/session          # no phone any more: Android Auto may have one
 }
 
 if [ "$1" = watch ]; then
@@ -51,7 +51,6 @@ if [ "$1" = watch ]; then
 fi
 
 if [ -d /mnt/app/wlcp ] || [ -d /mnt/persist/wlcp ]; then no "Another wireless CarPlay is installed. Ours is not started."; fi
-if [ -f /tmp/wlaa.loaded ]; then no "Android Auto over Wi-Fi is loaded and can't run beside CarPlay yet: switch it off, restart the unit, start again."; fi
 . $A/unit.conf
 if [ -z "$CP_WIDTH" ]; then no "CarPlay's picture is not prepared for this train."; fi
 if ! sh $C/ports.sh live; then no "CarPlay's ports are not open yet: restart the unit once. If this comes back, install again."; fi
@@ -112,18 +111,20 @@ cockpit()
     echo "cluster_owner_idle_ms = 600000"      # a map that stands still sends nothing: keep the picture
 }
 
+# /tmp/wcp.hold stands in for the cable's /dev/ipod0: the Bluetooth half keeps it while an iPhone is on the cable OR
+# Android Auto has a phone. The programs then step aside ("a wired iPhone" in their logs) and come back by themselves.
 who() { echo "name = MIB2H Wireless"; }
 {   who; echo "model = MIB2H"; echo "manufacturer = mib2h-wireless"
     echo "serial = WL`echo $BT | sed 's/://g'`"; echo "firmware = 1.0"; echo "hardware = MIB2H"; echo "language = en"
     echo "bt_addr = $BT"; echo "start_device_id = $ID"
     echo "wifi_source = config"; echo "wifi_ssid = \"$SSID\""; echo "wifi_passphrase = \"$KEY\""
     echo "wifi_security = wpa2"; echo "wifi_channel = $CH"
-    echo "send_start_session = yes"; echo "start_ip = auto"; echo "start_ip_interface = $AP_IF"; echo "start_port = 7510"
+    echo "wired_ipod_dev = /tmp/wcp.hold"; echo "send_start_session = yes"; echo "start_ip = auto"; echo "start_ip_interface = $AP_IF"; echo "start_port = 7510"
     echo "start_public_key_file = $K/pk.hex"; echo "start_source_version = 950.7.1"; echo "ident_dup_params = no"
     echo "app_persist_dir = $K"; echo "app_ram_dir ="; echo "log_path = $R/wlcpd.log"
 } > $R/wlcpd.conf
 {   who; echo "model = MIB2H"; echo "manufacturer = mib2h-wireless"; echo "device_id = $ID"; echo "bt_id = $BT"
-    echo "source_version = 950.7.1"; echo "listen_if = $AP_IF"
+    echo "source_version = 950.7.1"; echo "listen_if = $AP_IF"; echo "wired_ipod_dev = /tmp/wcp.hold"
     echo "listen_port = 7510"; echo "event_port = 7511"; echo "screen_port = 7512"; echo "alt_screen_port = 7513"; echo "data_port = 7514"
     echo "keepalive_port = 49153"; echo "timing_port = 49154"; echo "audio_port_base = 49155"
     echo "main_width = $CP_WIDTH"; echo "main_height = $CP_HEIGHT"; echo "main_width_mm = $CP_WIDTH_MM"; echo "main_height_mm = $CP_HEIGHT_MM"
@@ -168,9 +169,11 @@ if [ $COCKPIT = yes ]; then
     IPL_CONFIG_DIR=/etc/eso/production ksh $CM $P < /dev/null >> /tmp/carplay_cluster.log 2>&1 &
 fi
 n=0
-while [ ! -f $R/receiver-ready ] && [ $n -lt 15 ]; do sleep $STEP; n=$((n+1)); done
+waits() { grep -q '^state=yielded' $R/receiver-state 2>/dev/null; }      # Android Auto was first
+while [ ! -f $R/receiver-ready ] && ! waits && [ $n -lt 15 ]; do sleep $STEP; n=$((n+1)); done
 rm -f $R/wlcpd.conf          # it held the password; the program has read it
 if [ -f $R/receiver-ready ]; then result "The receiver listens, waiting for an iPhone"; exit 0; fi
+if waits; then result "The receiver is ready, another phone has the car: CarPlay waits until it has left"; exit 0; fi
 : > /tmp/wcp.stop
 result "The receiver does not listen: see the saved log."
 exit 1

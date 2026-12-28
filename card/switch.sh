@@ -41,6 +41,5 @@ elif [ "$1" = direct ]; then
     echo "$NAME: $NOW, from the next connection (OFF = virtual USB phone)."
 else
     echo "$NAME: $NOW. Restart the unit, then START."
-    if [ $PART -eq 1 ] && [ "$NOW" = ON ] && [ ! -f $A/aa_off ]; then echo "Only one can run: switch Android Auto off too, before the restart."; fi
 fi
 exit 0

@@ -133,8 +133,8 @@ elif [ $PUT -eq 1 ] && [ -d "$A/cp" ]; then
     else say "CarPlay's menu part could not be taken away: uninstall, then install again."; fi
 fi
 if [ $PICTURE -eq 0 ]; then sh "$D/cp/ports.sh" close; fi
-# A first install switches Android Auto and "Start by itself" on: who installs this wants it (owner, 2026-12-28).
-# CarPlay is the other choice, only one of the two can run. A later install keeps the choices made.
+# A first install switches Android Auto, CarPlay (where it has a picture) and "Start by itself" on: who installs
+# this wants it (owner, 2026-12-28). The first phone wins. A later install keeps the choices made.
 if [ $PUT -eq 1 ] && [ $FIRST -eq 1 ]; then : > "$A/autostart" || PUT=0; fi
 if [ $PUT -eq 0 ]; then
     undo; say "Copying the test files failed. The Bluetooth program was not changed."; exit 1
@@ -148,8 +148,11 @@ cp "$D/btstack_wrapper.sh" "$B.aabt-new" && chmod 755 "$B.aabt-new" &&
     grep -q "aabt" "$B.aabt-new" && mv "$B.aabt-new" "$B" || {
     undo; say "Wrapper not installed: the factory btstack stays in place."; exit 1; }
 sync
-# The menu part again, when CarPlay was on already: it may be a newer one.
-if [ $PICTURE -eq 1 ] && [ -f "$A/cp_on" ]; then
+# CarPlay's menu part. On from a first install; and again when CarPlay was on already: it may be a newer one.
+if [ $PICTURE -eq 1 ] && [ $FIRST -eq 1 ]; then
+    if sh "$A/switch.sh" cp 1 > /tmp/wcp.first 2>&1; then say "CarPlay: on."; else say "CarPlay stays off: `sed -n 1p /tmp/wcp.first`"; fi
+    rm -f /tmp/wcp.first
+elif [ $PICTURE -eq 1 ] && [ -f "$A/cp_on" ]; then
     if ! sh "$A/cp/menu.sh" on; then say "CarPlay's menu part was not added: switch CarPlay off and on."; fi
 fi
 # 5. The settings page (on by default), then our section on it. Without it the green menu does the same.
@@ -164,13 +167,12 @@ if [ -f "$D/direct/install.sh" ]; then
     rm -f /tmp/wlaa.direct_out
     sh "$A/page.sh"
 fi
-if [ $PICTURE -eq 1 ]; then say "CarPlay's picture test is on this unit, switched off until you switch CarPlay on."; fi
 say "Installed. Restart the unit (hold the volume knob)."
 if [ "$TESTED" != yes ]; then
     say "NOT TESTED in a car with this firmware: it was only compared with the tested one."
 fi
 if [ -f "$A/aa_off" ] && [ ! -f "$A/cp_on" ]; then
-    say "Android Auto and CarPlay are off. Switch ONE on (settings page or green menu > Wireless), restart the unit, then Start."
+    say "Android Auto and CarPlay are off. Switch one or both on (settings page or green menu > Wireless), restart the unit, then Start."
 fi
 say "Then: settings page > Wireless, or green menu > Wireless."
 exit 0

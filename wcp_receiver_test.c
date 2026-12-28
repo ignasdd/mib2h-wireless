@@ -126,8 +126,11 @@ int main(int argc, char **argv)
         unlink(gate);
         { static const uint8_t avail[] = { 0, 5, 0, 0, 1 }; say(0x4300, 1, avail, sizeof avail); }
         assert(!until(0x4301, 2500));
-        put_file(gate, "");
-        assert(until(0x4301, 8000));
+        /* a receiver, but Android Auto was first: the iPhone waits, and is called when that phone has left */
+        put_file("/tmp/wcp.hold", "busy\n"); put_file(gate, "");
+        assert(!until(0x4301, 5000));
+        unlink("/tmp/wcp.hold");
+        assert(until(0x4301, 15000));
         i = have(0x4301);
         { size_t k, f = 0; for (k = 0; k + 64 <= got[i].n; k++) if (!memcmp(got[i].b + k, pk, 64)) f = 1; assert(f); }  /* the receiver's key */
         leave();
