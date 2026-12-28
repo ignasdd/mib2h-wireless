@@ -22,8 +22,8 @@ hotspot()
     if [ ! -f $A/wlaa_hotspot ]; then return 0; fi
     H=`$A/wlaa_hotspot on < /dev/null 2>/dev/null`
     echo "$H"
-    case "$H" in *"was off"*) sleep ${AABT_HOTSPOT_WAIT:-6} ;; esac     # it comes up first, then we listen on it
-    $A/wlaa_hotspot radio < /dev/null > /dev/null 2>&1      # the chosen channel and width, before a phone comes
+    case "$H" in *"was off"*) WLAA_RADIO=; sleep ${AABT_HOTSPOT_WAIT:-6} ;; esac     # it comes up first, then we listen on it
+    if [ "$WLAA_RADIO" != done ]; then $A/wlaa_hotspot radio < /dev/null > /dev/null 2>&1; fi      # the chosen channel and width, before a phone comes
     if [ ! -f /tmp/wlaa.hotspot_watch ]; then
         : > /tmp/wlaa.hotspot_watch
         $A/wlaa_hotspot watch < /dev/null > /dev/null 2>&1 &

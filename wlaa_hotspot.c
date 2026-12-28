@@ -379,13 +379,18 @@ static int find_password(void)
     f = fopen(AP_KEY, "r");
     if (f) { if (!fgets(had, sizeof had, f)) had[0] = 0; fclose(f); }
     if (fits(had, &a)) { memset(had, 0, sizeof had); memset(&a, 0, sizeof a); return 1; }
-    n = pc("s:28836065:39", NULL, b, sizeof b);
-    if (n > 0) {
-        b[strcspn(b, "\r\n")] = 0;
-        if (fits(b, &a)) { strcpy(pw, b); from = "the unit's current password"; }
-        else lg("the unit's current password (%d characters) does not belong to the running hotspot", (int)strlen(b));
-    } else lg("the unit did not answer for its current password");
-    if (!from && (n = pc(STORED, NULL, b, sizeof b)) > 0 && from_block(b, &a, pw)) from = "the unit's stored hotspot";
+    /* The stored one first: soon after the start the unit does not answer for the
+     * current one, and the phone waits for us (Golf, 2026-12-28: 9 s). Either way
+     * only a password that belongs to the running hotspot counts. */
+    if (pc(STORED, NULL, b, sizeof b) > 0 && from_block(b, &a, pw)) from = "the unit's stored hotspot";
+    if (!from) {
+        n = pc("s:28836065:39", NULL, b, sizeof b);
+        if (n > 0) {
+            b[strcspn(b, "\r\n")] = 0;
+            if (fits(b, &a)) { strcpy(pw, b); from = "the unit's current password"; }
+            else lg("the unit's current password (%d characters) does not belong to the running hotspot", (int)strlen(b));
+        } else lg("the unit did not answer for its current password");
+    }
     if (!from && (f = fopen(HAND_PASSWORD, "r")) != NULL) {
         if (!fgets(b, sizeof b, f)) b[0] = 0;
         fclose(f);
