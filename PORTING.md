@@ -9,7 +9,7 @@ steps 2a and 2b work on the Golf (`MHI2_ER_VWG13_P4521`), the only car tested.
 |---|---|---|
 | Bluetooth service, hand-over of the hotspot details | `aabt_probe.c` | no; only the addresses in `btstacks.h` and `btstacks_auto.h` |
 | Virtual USB phone | `wlaa_usb.c`, `wlaa_ddk.h` | no; network name and port come as mount options |
-| Direct way: the unit's Android Auto reads the phone itself (test card for `P4521` in `direct/`, no car yet) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
+| Direct way: the unit's Android Auto reads the phone itself (test card for `P4521` in `direct/`, works in the Golf) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
 | Facts of a train | `card/units/<train>.conf` | **yes**, one small file |
 | Install, start, stop, status, uninstall | `card/*.sh` | no; they read the unit's `.conf` |
 | The car's own Wi-Fi paused or off | `wlaa_wifi.c` | no; its network name is `STA_IF` in the `.conf` |
@@ -63,6 +63,13 @@ compares the size of `io-usb`, and the library compares the code at all six addr
 
 ## Learned in the Golf
 
+- **Handing over a connection (2026-12-28).** `io-pkt` answers `EINVAL` unless `msg_controllen` equals `cmsg_len`: use
+  `CMSG_LEN`, never `CMSG_SPACE`. The unit aligns to 8 (20 against 24 bytes); the SDK's own `io-pkt` aligns to 4. Read it in the
+  unit's own `io-pkt-v6-hc`.
+- **When the Bluetooth stack is ready:** once its own address is known (6 s after its start). Its lists are set up before
+  that; registering earlier would crash it. The same signal serves Android Auto and CarPlay.
+- Soon after the start the unit does not answer for the hotspot's current password; the stored one is there at 17 to 21 s.
+- The car's own Wi-Fi joining a network restarts the hotspot: the phone was gone for 10 to 20 s, 60 to 80 s after the start.
 - The phone wants the hotspot's password. The unit's file has only the 64-digit key (status -11 in 0.1 s).
 - With the hotspot off, `uap0` still has its address and the file still exists; the phone searches 36 s, then -11.
   The Bluetooth half then says "SWITCH ON THE HOTSPOT". The network driver's flag can't say it earlier: it only
