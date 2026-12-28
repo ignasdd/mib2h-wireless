@@ -7,16 +7,22 @@ subprocess.check_call(["cc", "-Wall", "-Wextra", "-Werror", "-fsanitize=address"
 subprocess.check_call(["cc", "-Wall", "-Wextra", "-Werror", "-DWLAA_DIR=\"%s\"" % T, "-DCTRL_DIR=\"%s\"" % T, "-DHOLD_S=1", "-DFIRST_S=4", "-o", exe + "1", here + "/wlaa_wifi.c"])
 class Client:
     def __init__(s): s.state = "SCANNING"; s.cmds = []; s.deaf = False; s.s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); s.s.bind(T + "/mlan0"); threading.Thread(target=s.run, daemon=True).start()
+    def event(s, a):
+        try: s.s.sendto(b"<2>CTRL-EVENT-SCAN-RESULTS ", a)
+        except OSError: pass
     def run(s):
         while True:
-            m, a = s.s.recvfrom(100); m = m.decode()
+            try: m, a = s.s.recvfrom(100)
+            except OSError: continue
+            m = m.decode()
             if s.deaf: continue
             if m != "STATUS": s.cmds.append(m)
-            if m == "STATUS": s.s.sendto(b"<2>CTRL-EVENT-SCAN-RESULTS ", a); r = "ssid=SecretNet\nwpa_state=%s\n" % s.state
+            if m == "STATUS": s.event(a); r = "ssid=SecretNet\nwpa_state=%s\n" % s.state
             elif m == "DISCONNECT": s.state = "DISCONNECTED"; r = "OK\n"
             elif m == "RECONNECT": s.state = "SCANNING"; r = "OK\n"
             else: r = "UNKNOWN COMMAND\n"
-            s.s.sendto(r.encode(), a)
+            try: s.s.sendto(r.encode(), a)
+            except OSError: pass          # it was stopped before our answer
 c = Client(); beat = threading.Event()
 def phone():
     while True:
