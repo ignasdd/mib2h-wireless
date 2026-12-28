@@ -35,7 +35,7 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 | Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start |
 | New hotspot name and password, channel and width | built, not proven in a car |
 | 52 other trains | prepared from their firmware, no car yet |
-| VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. Wireless CarPlay has run in one car |
+| VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. A tester's car has run both Android Auto and CarPlay |
 | Settings page | on 48 of the 54 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
 | Wireless CarPlay: picture, sound, touch | built for 18 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay). **Works in a VW `K4525`** (a tester's car, the version before the cockpit map) |
 | Wireless CarPlay: the map in the cockpit | built, with [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map). Tested on a computer with a made-up iPhone, **no car yet** |
@@ -43,7 +43,7 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 
 ## Which cars
 
-54 trains are on the card; the install refuses every other one. **Only the Golf has run Android Auto with it, and one `K4525` CarPlay.** The others
+54 trains are on the card; the install refuses every other one. **Two VW Golfs have run it: `P4521` (Android Auto) and `K4525` (both).** The others
 were compared with the Golf's firmware file by file (`tools/make_units.py`). After a first install Android
 Auto and "Start by itself" are on, on every train; CarPlay is off, because only one of the two can run. A train is the firmware name without the last `_1` or `_2`.
 
