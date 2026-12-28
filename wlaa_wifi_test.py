@@ -3,7 +3,8 @@ import os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); T = tempfile.mkdtemp(prefix="wfi", dir="/tmp")
 exe = T + "/w"
 subprocess.check_call(["cc", "-Wall", "-Wextra", "-Werror", "-fsanitize=address", "-DWLAA_DIR=\"%s\"" % T, "-DCTRL_DIR=\"%s\"" % T,
-                       "-DHOLD_S=2", "-o", exe, here + "/wlaa_wifi.c"])
+                       "-DHOLD_S=2", "-DFIRST_S=0", "-o", exe, here + "/wlaa_wifi.c"])
+subprocess.check_call(["cc", "-Wall", "-Wextra", "-Werror", "-DWLAA_DIR=\"%s\"" % T, "-DCTRL_DIR=\"%s\"" % T, "-DHOLD_S=1", "-DFIRST_S=4", "-o", exe + "1", here + "/wlaa_wifi.c"])
 class Client:
     def __init__(s): s.state = "SCANNING"; s.cmds = []; s.deaf = False; s.s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); s.s.bind(T + "/mlan0"); threading.Thread(target=s.run, daemon=True).start()
     def run(s):
@@ -48,6 +49,13 @@ p = start(); ok(until(lambda: c.state == "SCANNING"), "killed: the next run puts
 c.state = "COMPLETED"; mode("off"); p = start(); ok(until(lambda: c.state == "DISCONNECTED"), "off: also a connected client")
 mode("normal"); ok(until(lambda: c.state == "SCANNING"), "normal: on again"); c.cmds.clear(); beat.set(); time.sleep(1.5); ok(not c.cmds, "normal: a phone changes nothing")
 mode("paused"); ok(until(lambda: c.state == "DISCONNECTED"), "paused, chosen during a session"); mode("end"); ok(p.wait(5) == 0 and c.state == "SCANNING", "end: on again, and it ends"); mode("paused"); beat.clear()
+# the car starts: the phone goes first
+def first(): os.path.exists(T + "/wlaa.phone") and os.unlink(T + "/wlaa.phone"); c.cmds.clear(); return subprocess.Popen([exe + "1", "mlan0"])
+time.sleep(.5); c.state = "SCANNING"; p = first(); ok(until(lambda: c.state == "DISCONNECTED", 2), "start: quiet before a phone comes")
+time.sleep(1); ok(c.cmds == ["DISCONNECT"], "start: stays quiet"); ok(until(lambda: c.state == "SCANNING", 5), "start: nobody came, on again"); time.sleep(1.5); ok(c.cmds == ["DISCONNECT", "RECONNECT"], "start: only once"); p.terminate(); p.wait()
+c.state = "SCANNING"; p = first(); until(lambda: c.state == "DISCONNECTED", 2); beat.set(); time.sleep(5); ok(c.cmds == ["DISCONNECT"], "start: a phone came, no gap"); beat.clear(); ok(until(lambda: c.state == "SCANNING"), "then as before"); p.terminate(); p.wait()
+c.state = "COMPLETED"; p = first(); time.sleep(1.5); ok(not c.cmds, "start: already connected, left alone"); p.terminate(); p.wait()
+mode("normal"); c.state = "SCANNING"; p = first(); time.sleep(1.5); ok(not c.cmds, "start, normal: nothing"); p.terminate(); p.wait(); mode("paused")
 c.deaf = True; beat.set(); p = start(); time.sleep(3); ok(p.poll() is None, "no answer: keeps running"); p.terminate(); ok(p.wait(8) == 0, "no answer: still ends")
 ok("SecretNet" not in open(T + "/wlaa_wifi.log").read() and not os.path.exists(T + "/wlaa_wifi.sock"), "no network name in the log")
 shutil.rmtree(T); print("wlaa_wifi test: %d ok" % n)
