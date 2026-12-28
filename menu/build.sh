@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds and tests chrzanowy's menu part for every train in menu/trains.json, five at a time, and
-# puts the builds the card needs (eu.jar, us.jar) into build/menu/.
+# puts the builds the card needs (eu.jar, us.jar, old.jar) into build/menu/.
 #   CHRZ=<checkout at a1b9937> EXT=<chrzanowy/mhi2-aid-carplay ui/src/com/pmcp/ui/ext> \
 #   ASM_DIR=<asm 9.7 jars> menu/build.sh <list: train, converted lsd.jar>
 # The converted jars are firmware: they and the results never go into this repository.
@@ -23,7 +23,7 @@ for t, v in sorted(trains.items()):
     h = hashlib.sha256(b"".join(n.encode() + z.read(n) for n in names)).hexdigest()
     if same.setdefault(v["build"], (h, t))[0] != h:
         sys.exit("%s differs from %s: they need builds of their own" % (t, same[v["build"]][1]))
-for b in ("eu", "us"):
+for b in ("eu", "us", "old"):
     shutil.copy("%s/%s/pmcp-wl.jar" % (w, same[b][1]), "%s/build/menu/%s.jar" % (root, b))
 print("%d trains, %d builds" % (len(trains), len(same)))
 PY

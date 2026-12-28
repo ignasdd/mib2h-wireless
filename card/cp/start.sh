@@ -4,9 +4,10 @@
 #   wlcpd         the talk over Bluetooth (in place of our wcp_bt of step 1)
 #   airplayd      the receiver: pairing, picture, sound, microphone, touch
 #   wlcp-bonjour  says on the hotspot where the receiver is
-# No firewall rule is changed: the receiver uses the only ports the car's firewall
-# lets phones on its hotspot reach: TCP 7500 7501 49152, UDP 49153-49162. Android
-# Auto needs 7501 too, so for now it is one or the other until a restart.
+# Ports, the same on every train: TCP 7510 to 7514 (our line in the car's firewall, ports.sh) and UDP 49153 to
+# 49162, which the car's firewall leaves open. Android Auto and CarPlay: for now one or the other until a restart.
+# With the cluster map (mib2h-cluster-map) installed and its CarPlay map on, the iPhone also sends the cockpit's
+# map. The receiver hands it over as CarPlay over the cable does, so the cluster map's settings count for both.
 # One program ends: all are stopped, and no iPhone is taken until a restart.
 # Memory: /ramdisk/wlcp (settings, logs). Kept: /mnt/ota/aabt/pairing and menu.
 # start.sh        start and say how it went
@@ -50,10 +51,10 @@ if [ "$1" = watch ]; then
 fi
 
 if [ -d /mnt/app/wlcp ] || [ -d /mnt/persist/wlcp ]; then no "Another wireless CarPlay is installed. Ours is not started."; fi
-if [ -f /tmp/wlaa.loaded ]; then no "Android Auto over Wi-Fi is loaded and uses the same port: switch it off, restart the unit, start again."; fi
+if [ -f /tmp/wlaa.loaded ]; then no "Android Auto over Wi-Fi is loaded and can't run beside CarPlay yet: switch it off, restart the unit, start again."; fi
 . $A/unit.conf
 if [ -z "$CP_WIDTH" ]; then no "CarPlay's picture is not prepared for this train."; fi
-if [ "$AP_PORT" != 7501 ]; then no "CarPlay's picture needs three ports, and this train's firewall opens one."; fi
+if ! sh $C/ports.sh live; then no "CarPlay's ports are not open yet: restart the unit once. If this comes back, install again."; fi
 for n in airplayd wlcpd wlcp-bonjour; do if [ ! -f $C/$n ]; then no "Program $n is missing: install again."; fi; done
 if ! sh $C/menu.sh runs; then
     if sh $C/menu.sh loaded; then no "CarPlay's menu part is new: restart the unit first."; fi
@@ -85,31 +86,58 @@ BT=`cat /tmp/wcp.bt`
 
 sh $C/menu.sh log
 
+# The cockpit's map: the size, the free area and the view the cluster map's installer has written for the cable.
+CM=/mnt/app/eso/lib/gal_dualscreen/carplay_cluster.sh
+MAPS=/mnt/app/root/mibr-carplay111
+cable() { sed -n 's/.*"ALTSCREEN111_'$1'=\([0-9][0-9]*\)".*/\1/p' /mnt/system/etc/eso/production/smartphone_integrator.json 2>/dev/null | sed -n 1p; }
+nav() { sed -n '1s/^\([a-z]*\).*/\1/p' $MAPS-nav.$1 2>/dev/null; }
+MAP_W=`cable WIDTH`; MAP_H=`cable HEIGHT`; COCKPIT=no
+if [ -f $CM ] && [ -n "$MAP_W" ] && [ -n "$MAP_H" ] && [ $MAP_W -ge 64 ] && [ $MAP_H -ge 64 ]; then COCKPIT=yes; fi
+cockpit()
+{
+    MM_W=`cable WIDTH_MM`; MM_H=`cable HEIGHT_MM`
+    if [ -z "$MM_W" ] || [ -z "$MM_H" ]; then MM_W=200; MM_H=$((200 * MAP_H / MAP_W)); fi
+    URL=maps:/car/instrumentcluster
+    case "`nav surface`" in map) URL=$URL/map ;; instructioncard) URL=$URL/instructioncard ;; esac
+    if [ -f $MAPS-nav-query.enabled ] && [ "`nav surface`" != instructioncard ]; then
+        S=`nav showSpeedLimit`; O=`nav showCompass`; E=`nav showETA`; M=
+        case "`nav maneuverLayout`" in left) M=leftAligned ;; right) M=rightAligned ;; top) M=topAligned ;; esac
+        URL="$URL?showSpeedLimit=${S:-user}&showCompass=${O:-user}&showETA=${E:-yes}"
+        if [ -n "$M" ]; then URL="$URL&maneuverLayout=$M"; fi
+    fi
+    echo "alt_enable = yes"; echo "alt_url = $URL"; echo "alt_width = $MAP_W"; echo "alt_height = $MAP_H"
+    echo "alt_width_mm = $MM_W"; echo "alt_height_mm = $MM_H"; echo "alt_fps = 30"
+    if [ -f $MAPS-safearea.conf ]; then sed -n 's/^\([xywh]\)=\([0-9][0-9]*\)$/alt_safe_\1 = \2/p' $MAPS-safearea.conf; fi
+    echo "cluster_src_dir = $R"; echo "cluster_idr_path = $R/not-used"; echo "cluster_ring_path = /tmp/mibr-carplay111.state"
+    echo "cluster_owner_idle_ms = 600000"      # a map that stands still sends nothing: keep the picture
+}
+
 who() { echo "name = MIB2H Wireless"; }
 {   who; echo "model = MIB2H"; echo "manufacturer = mib2h-wireless"
     echo "serial = WL`echo $BT | sed 's/://g'`"; echo "firmware = 1.0"; echo "hardware = MIB2H"; echo "language = en"
     echo "bt_addr = $BT"; echo "start_device_id = $ID"
     echo "wifi_source = config"; echo "wifi_ssid = \"$SSID\""; echo "wifi_passphrase = \"$KEY\""
     echo "wifi_security = wpa2"; echo "wifi_channel = $CH"
-    echo "send_start_session = yes"; echo "start_ip = auto"; echo "start_ip_interface = $AP_IF"; echo "start_port = 7500"
+    echo "send_start_session = yes"; echo "start_ip = auto"; echo "start_ip_interface = $AP_IF"; echo "start_port = 7510"
     echo "start_public_key_file = $K/pk.hex"; echo "start_source_version = 950.7.1"; echo "ident_dup_params = no"
     echo "app_persist_dir = $K"; echo "app_ram_dir ="; echo "log_path = $R/wlcpd.log"
 } > $R/wlcpd.conf
 {   who; echo "model = MIB2H"; echo "manufacturer = mib2h-wireless"; echo "device_id = $ID"; echo "bt_id = $BT"
     echo "source_version = 950.7.1"; echo "listen_if = $AP_IF"
-    echo "listen_port = 7500"; echo "event_port = 7501"; echo "screen_port = 49152"
+    echo "listen_port = 7510"; echo "event_port = 7511"; echo "screen_port = 7512"; echo "alt_screen_port = 7513"; echo "data_port = 7514"
     echo "keepalive_port = 49153"; echo "timing_port = 49154"; echo "audio_port_base = 49155"
     echo "main_width = $CP_WIDTH"; echo "main_height = $CP_HEIGHT"; echo "main_width_mm = $CP_WIDTH_MM"; echo "main_height_mm = $CP_HEIGHT_MM"
     echo "main_primary_input = 1"; echo "main_features = 8"; echo "hid_knob = no"; echo "keyframe_min_ms = 100"
     echo "video_backend = nvss"; echo "video_dmdt = yes"; echo "request_ui_on_record = yes"
     echo "main_fps = 30"; echo "feature_view_areas = yes"
-    echo "audio_sink = nvaudio"; echo "mic_source = nvaudio"; echo "cluster_enable = no"
+    echo "audio_sink = nvaudio"; echo "mic_source = nvaudio"; echo "cluster_enable = $COCKPIT"
+    if [ $COCKPIT = yes ]; then cockpit; fi
     echo "prio_main = 13"; echo "prio_video = 0"; echo "prio_audio_writer = 0"; echo "prio_audio_reader = 0"; echo "second_screen_path ="
     echo "tune_path ="; echo "stats_log_path = $R/airplayd-stats.log"; echo "log_path = $R/airplayd.log"
     echo "pi_file = $K/pi"; echo "pk_file = $K/pk.hex"; echo "ltsk_file = $K/ltsk"; echo "peers_file = $K/peers"
     echo "phones_path ="; echo "forget_pending_path ="; echo "policy_path ="
 } > $R/airplayd.conf
-{   who; echo "device_id = $ID"; echo "interface = $AP_IF"; echo "port = 7500"
+{   who; echo "device_id = $ID"; echo "interface = $AP_IF"; echo "port = 7510"
     echo "txt.features = 0x44540380,0x61"; echo "txt.srcvers = 950.7.1"
     echo "pi_file = $K/pi"; echo "pk_file = $K/pk.hex"; echo "log_path = $R/wlcp-bonjour.log"
 } > $R/wlcp-bonjour.conf
@@ -133,6 +161,12 @@ for n in airplayd wlcpd wlcp-bonjour; do
     sleep $STEP
 done
 sh $C/start.sh watch < /dev/null > /dev/null 2>&1 &
+# the cluster map's own program for CarPlay: its player runs while there is a picture, and it ends with the receiver
+if [ $COCKPIT = yes ]; then
+    P=`cat $R/airplayd.run`
+    echo "started by wireless CarPlay" > /tmp/carplay_cluster.log
+    IPL_CONFIG_DIR=/etc/eso/production ksh $CM $P < /dev/null >> /tmp/carplay_cluster.log 2>&1 &
+fi
 n=0
 while [ ! -f $R/receiver-ready ] && [ $n -lt 15 ]; do sleep $STEP; n=$((n+1)); done
 rm -f $R/wlcpd.conf          # it held the password; the program has read it

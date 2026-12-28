@@ -21,6 +21,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
    (measured). Stop scripts with a flag file; compiled programs are fine.
 5. Never a fixed card path in a script: the slot differs.
 6. Never `uaputl sys_cfg_scan_channels`. No Wi-Fi command over a connection that runs over that Wi-Fi.
+   The firewall is changed only by `card/cp/ports.sh`: one marked line per file, from install to uninstall, never in the running unit.
 7. Android Auto and CarPlay are equals: a setting works for both where both can do it. Every setting is on the
    settings page and in the green menu, with the docs in the same change.
 

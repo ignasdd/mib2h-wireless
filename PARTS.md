@@ -21,7 +21,7 @@ of these with full source that others have already moved to a second and third f
 | Two iPhones | elibosley `port/hmi.py` | the phone in use, or the one with the hands-free link, goes first | 17 |
 | Tap taken as a long press; Bluetooth links dropped during a session | tomasz-twardzicki v1.7.1-e as the idea | the receiver source for the tap guard isn't in its public repo: write our own | 54 |
 | Turn arrows without a digital cockpit | elibosley | runs on `K3342` | later |
-| Cluster map | our own cluster map project | already ours; needs one more TCP port | later |
+| Cluster map | our own cluster map project; the receiver hands it the picture (`cockpit/`) | already ours | built, no car yet |
 | Hotspot channel and 20 MHz | **ours** | already in the menu; devkapa's extra transmit power isn't measured | 54 |
 | Install, undo, settings page, checks | **ours** | already there for Android Auto; CarPlay is an equal row | 54 |
 | Test phone | chrzanowy `phone_sim.py`, devkapa's simulated phone and emulator | two independent phones catch more than one | desk |
@@ -37,13 +37,17 @@ same is only known where a car ran it: `P4512_1`, `K4525`, `K3342_1` for chrzano
 
 ## Ports
 
-chrzanowy wants 5 TCP and 9 UDP ports. The 10 trains that open TCP 7500, 7501, 49152 and UDP 49153-49162 have room for
-control, events, picture (TCP) and for sound, timing and keep-alive (8 UDP). Sound also needs the menu part: the unit keeps a
-sound connection silent until its menu software has granted it (`airplayd/IPC.md`, "Audio source"). So does touch. mDNS uses its own port: not proven yet. No room for the
-data link (4th TCP: song, route) or the cluster map (5th). The other 43 have one TCP port. Two ways out:
+**Decided 2026-12-28 (owner): the ports are opened by the install and stay open until the uninstall, without a switch.** CarPlay needs
+them, so who doesn't want them doesn't install it.
 
-1. open the ports on the hotspot until the next restart, as chrzanowy and devkapa do. Works for all. Needs the owner's yes (rule 6);
-2. all connections over one port. No project does this; it would be new code in the most delicate place.
+chrzanowy's receiver wants 5 TCP and 9 UDP ports. UDP 49153-49162 are open on every train; of the TCP ports, two more are open on 10
+trains only. So one set on all: TCP 7510 control, 7511 events, 7512 picture, 7513 the cockpit's map, 7514 data (song, route).
+`card/cp/ports.sh` puts one line into each of the car's firewall files (`/mnt/system/etc/pf*.conf`). That is how the unit's own features do it,
+and it is the same line everywhere: all 67 firmwares have the same four files and the same single place for it. Nothing uses those numbers.
+Android Auto keeps its port. Not done: all connections over one port (new code in the most delicate place).
+
+Sound also needs the menu part: the unit keeps a sound connection silent until its menu software has granted it (`airplayd/IPC.md`,
+"Audio source"). So does touch. mDNS uses its own port; a phone found the VW `K4525` that way.
 
 ## Order
 
