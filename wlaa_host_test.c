@@ -1,6 +1,8 @@
 /* Host test for wlaa_usb.c: plays the unit's io-usb on one side and a phone on
  * the other, over loopback. Built with the address and thread checkers too. */
+#ifndef WLAA_HOST_TEST
 #define WLAA_HOST_TEST 1
+#endif
 #ifndef WLAA_DIR
 #define WLAA_DIR "/tmp/wlaa_test"
 #endif
@@ -82,7 +84,119 @@ static int phone(void)
     return -1;
 }
 static int closed_by_car(int fd) { char c; struct timeval tv = { 3, 0 }; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); return recv(fd, &c, 1, 0) <= 0; }
-static int log_has(const char *w) { static char b[LOG_CAP + 1]; FILE *f = fopen(LOGFILE, "r"); size_t n = fread(b, 1, LOG_CAP, f); fclose(f); b[n] = 0; return strstr(b, w) != NULL; }
+static int log_now(const char *w) { static char b[LOG_CAP + 1]; FILE *f = fopen(LOGFILE, "r"); size_t n = fread(b, 1, LOG_CAP, f); fclose(f); b[n] = 0; return strstr(b, w) != NULL; }
+/* The device is gone a moment before the line that says why: give it that moment. */
+static int log_has(const char *w) { int i; for (i = 0; i < 100; i++) { if (log_now(w)) return 1; nap(10); } return 0; }
+
+/* ---- the direct way: a stand-in for the unit's Android Auto, with wlaa_direct.c in it ---- */
+extern int _ZN9Transport5startEv(void *);
+extern void _ZN9Transport11waitForExitEv(void *);
+struct car { void **vt; volatile int quit, usb_reads, usb_aborts; pthread_t rd, wr; uint32_t got, bad; int ended; };
+static void c_dtor(void *t) { (void)t; }
+static void c_abort(void *t) { __sync_fetch_and_add(&((struct car *)t)->usb_aborts, 1); }
+static int c_read(void *t, void *b, int n) { (void)b; (void)n; __sync_fetch_and_add(&((struct car *)t)->usb_reads, 1); return -1; }
+static int c_write(void *t, void *b, int n) { (void)t; (void)b; (void)n; return -1; }
+static void *c_table[2 + 14] = { 0, 0, (void *)c_dtor, (void *)c_dtor, (void *)c_abort, (void *)c_read, (void *)c_write };
+typedef int (*io_fn)(void *, void *, int);
+#define DTOTAL (3 * 1024 * 1024)
+static uint8_t pat(uint32_t i);
+static int car_io(struct car *c, int slot, uint8_t *b, int n)     /* the base class: readOrFail and writeOrFail */
+{
+    while (n > 0 && !__sync_fetch_and_add(&c->quit, 0)) {
+        int k = ((io_fn)c->vt[slot])(c, b, n);
+        if (k == -1) return 0;
+        if (k != -2) { b += k; n -= k; }
+    }
+    return n < 1;
+}
+static void *car_read(void *a)
+{
+    struct car *c = a; static uint8_t b[70000]; uint32_t i, n, round = 0;
+    for (;;) {                                     /* as frames: a small header, then a body of any size */
+        n = round++ % 2 ? 1 + (round * 7919) % sizeof b : 4;
+        if (c->got < DTOTAL && n > DTOTAL - c->got) n = DTOTAL - c->got;
+        if (!car_io(c, 3, b, (int)n)) break;
+        for (i = 0; i < n; i++) if (b[i] != pat(c->got + i)) c->bad++;
+        __atomic_fetch_add(&c->got, n, __ATOMIC_RELEASE);
+    }
+    __sync_fetch_and_add(&c->ended, 1);
+    return NULL;
+}
+static void *car_write(void *a)
+{
+    struct car *c = a; static uint8_t b[9000]; uint32_t off = 0, i, n;
+    for (; off < DTOTAL / 4; off += n) {
+        n = 1 + (off * 7) % sizeof b; if (n > DTOTAL / 4 - off) n = DTOTAL / 4 - off;
+        for (i = 0; i < n; i++) b[i] = pat(off + i);
+        if (!car_io(c, 4, b, (int)n)) break;
+    }
+    return NULL;
+}
+int real_start(void *t) { struct car *c = t; return !pthread_create(&c->rd, NULL, car_read, c) && !pthread_create(&c->wr, NULL, car_write, c); }
+void real_wait(void *t) { struct car *c = t; pthread_join(c->rd, NULL); pthread_join(c->wr, NULL); }
+static void car_stop(struct car *c)                /* requestStop, then waitForExit */
+{
+    __sync_fetch_and_add(&c->quit, 1); ((void (*)(void *))c->vt[2])(c); _ZN9Transport11waitForExitEv(c);
+}
+static void *from_phone(void *arg)
+{
+    int fd = *(int *)arg; uint32_t off = 0, i; static uint8_t b[30000];
+    while (off < DTOTAL) {
+        uint32_t n = 1 + (off * 13) % sizeof b; ssize_t k; if (n > DTOTAL - off) n = DTOTAL - off;
+        for (i = 0; i < n; i++) b[i] = pat(off + i);
+        if ((k = send(fd, b, n, 0)) <= 0) return NULL;
+        off += (uint32_t)k;
+    }
+    return NULL;
+}
+static void ran_out(struct car *c) { int i; for (i = 0; i < 400 && !__sync_fetch_and_add(&c->ended, 0); i++) nap(5); assert(c->ended == 1); }
+static void use_direct(int on) { if (on) close(open(D_USE, O_WRONLY | O_CREAT, 0644)); else unlink(D_USE); }
+static void open_pipes(void) { BULK->enable(&hc, NULL, ed_in); BULK->enable(&hc, NULL, ed_out); }
+static int in_direct(void) { int d; pthread_mutex_lock(&mx); d = direct; pthread_mutex_unlock(&mx); return d; }
+static void car_new(struct car *c) { memset(c, 0, sizeof *c); c->vt = c_table + 2; }
+static int phone_got(int fd, uint32_t total)
+{
+    static uint8_t b[8000]; uint32_t off = 0, i; ssize_t n;
+    while (off < total) { if ((n = recv(fd, b, sizeof b, 0)) <= 0) return 0; for (i = 0; i < n; i++) if (b[i] != pat(off + i)) return 0; off += (uint32_t)n; }
+    return off == total;
+}
+static void direct_way(void)
+{
+    struct car c; pthread_t t; int fd, i; struct urb o;
+    /* no virtual phone at all, then one that is plugged in but whose pipes this Android Auto has not opened: a cable */
+    use_direct(1); car_new(&c); assert(_ZN9Transport5startEv(&c) && c.vt == c_table + 2); ran_out(&c); car_stop(&c); assert(c.usb_reads == 1);
+    session(0); fd = phone(); assert(wait_present(1, 2000));
+    car_new(&c); _ZN9Transport5startEv(&c); assert(c.vt == c_table + 2 && !in_direct()); ran_out(&c); car_stop(&c); assert(c.usb_reads == 1);
+    /* its own phone, but the switch is off; then the talk has begun already */
+    use_direct(0); open_pipes(); car_new(&c); _ZN9Transport5startEv(&c); assert(c.vt == c_table + 2); car_stop(&c);
+    use_direct(1); urb_new(&o); BULK->transfer(&hc, &o, ed_out, (uint8_t *)"over", 4, W_LAST); assert(wait_done(&o, 1000));
+    car_new(&c); _ZN9Transport5startEv(&c); assert(c.vt == c_table + 2 && present()); car_stop(&c);
+    close(fd); assert(wait_present(0, 2000));
+    /* the real thing: megabytes both ways at once, every byte once and in order, none over USB */
+    session(0); fd = phone(); assert(wait_present(1, 2000)); open_pipes();
+    car_new(&c); assert(_ZN9Transport5startEv(&c) && c.vt != c_table + 2);
+    pthread_create(&t, NULL, from_phone, &fd);
+    assert(phone_got(fd, DTOTAL / 4)); pthread_join(t, NULL);
+    for (i = 0; i < 400 && __atomic_load_n(&c.got, __ATOMIC_ACQUIRE) < DTOTAL; i++) nap(10);
+    assert(c.got == DTOTAL && !c.bad && !c.usb_reads); nap(300);
+    assert(present() && in_direct() && state_is("running, direct") && access(ACTIVE, F_OK) == 0 && access(PHONE, F_OK) == 0);
+    /* the unit ends Android Auto: the phone is let go, and the object is as it was */
+    car_stop(&c); assert(c.vt == c_table + 2 && c.usb_aborts == 1 && closed_by_car(fd) && wait_present(0, 2000)); close(fd);
+    /* the phone hangs up: the reader ends, the device goes */
+    session(0); fd = phone(); assert(wait_present(1, 2000)); open_pipes();
+    car_new(&c); _ZN9Transport5startEv(&c); assert(c.vt != c_table + 2 && phone_got(fd, DTOTAL / 4) && send(fd, "z", 1, 0) == 1);
+    nap(300); close(fd); assert(wait_present(0, 2000) && log_has("the phone ended the connection")); ran_out(&c); car_stop(&c);
+    /* the phone goes silent without a goodbye */
+    session(0); fd = phone(); assert(wait_present(1, 2000)); open_pipes();
+    car_new(&c); _ZN9Transport5startEv(&c); pthread_create(&t, NULL, from_phone, &fd); assert(phone_got(fd, DTOTAL / 4)); pthread_join(t, NULL);
+    assert(wait_present(0, 4000) && !c.bad); car_stop(&c); assert(!c.usb_reads); close(fd);
+    /* the next one is served over USB when the switch is off again */
+    use_direct(0); session(0); fd = phone(); assert(wait_present(1, 2000)); open_pipes();
+    urb_new(&o); BULK->transfer(&hc, &o, ed_out, (uint8_t *)"ping", 4, W_LAST); assert(wait_done(&o, 1000) && o.st == 0);
+    urb_new(&o); { static uint8_t b[64]; assert(send(fd, "xy", 2, 0) == 2); BULK->transfer(&hc, &o, ed_in, b, 64, W_LAST); assert(wait_done(&o, 1000) && o.alen == 2); }
+    close(fd); assert(wait_present(0, 2000));
+    puts("the direct way: ok");
+}
 
 static void *echo(void *arg)       /* the phone: sends back everything */
 {
@@ -266,10 +380,11 @@ int main(void)
     urb_new(&w); BULK->transfer(&hc, &w, ed_out, b, 4, W_LAST); assert(wait_done(&w, 1000));
     assert(send(fd, "xy", 2, 0) == 2); urb_new(&u); BULK->transfer(&hc, &u, ed_in, b, 64, W_LAST); assert(wait_done(&u, 1000));
     close(fd); assert(wait_present(0, 2000));
+    direct_way();
     /* Android Auto never starts, three times: it stops by itself and says so */
     for (i = 0; i < MAX_NO_STARTS; i++) { session(0); fd = phone(); assert(closed_by_car(fd)); close(fd); }
     nap(1200); assert(!present() && access(READY, F_OK) != 0 && log_has("stopped until the next restart"));
-    assert(log_has("no Bluetooth step") && !log_has("hello") && doubles == 0);
+    assert(log_has("no Bluetooth step") && !log_now("hello") && doubles == 0);
     hc_methods.shutdown(&hc);
     puts("wlaa host test: ok");
     return 0;

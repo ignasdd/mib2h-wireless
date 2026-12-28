@@ -6,8 +6,9 @@ FAILS=0
 bad() { FAILS=$((FAILS + 1)); echo "FAIL: $*"; }
 
 # rule 4: the unit's shell and its commands
-python3 tools/check_scripts.py card || bad "commands (rule 4)"
-python3 tools/unit_shell_lint.py card scripts || bad "unit shell (rule 4)"
+python3 tools/check_scripts.py card && python3 tools/check_scripts.py direct/card || bad "commands (rule 4)"
+python3 tools/unit_shell_lint.py card scripts direct/card || bad "unit shell (rule 4)"
+! grep -v "\*" wlaa_direct.h | grep -q "msg_controllen = CMSG_SPACE" || bad "wlaa_direct.h: io-pkt wants msg_controllen = CMSG_LEN (Golf, 2026-12-28)"
 python3 tools/unit_tool_options.py card || bad "options of the unit's tools (rule 4)"
 sh tests/unit_shell_lint_test.sh > /dev/null || bad "the shell linter's own test"
 grep -rnE '^[^#]*\bmv [^|;&]*/tmp/' card && bad "rename in /tmp (rule 4)"
@@ -42,6 +43,7 @@ done
 for L in $(grep -rhoE '/tmp/[A-Za-z0-9_.-]+\.log|WLAA_DIR "/[a-z_]+\.log' card ./*.c ./*.h | sed 's|.*/||' | sort -u); do
     case "$L" in
         wcp.log) grep -q 'st.st_size > LOG_CAP' wcp_bt.c || bad "$L lost its cap" ;;
+        wlaa_direct.log) grep -q 'st.st_size < 32768' wlaa_direct.c || bad "$L lost its cap" ;;
         aabt.log|wlaa.log|wlaa_wifi.log|wlaa_hotspot.log|dnsmasq.log) ;;
         mib-settings.log) ;;      # the settings page's own, capped in its mset.sh; only copied here
         *) bad "$L: how is it kept small? List it here (rule 8)" ;;

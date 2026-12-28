@@ -21,16 +21,19 @@ No dongle: it uses the car's own Bluetooth and hotspot. It works beside
 
 ## Where it stands
 
-State 2026-12-27. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
+State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 
 | | State |
 |---|---|
 | Wireless Android Auto, with the cluster map | **works in the Golf**: several long drives over the last days without a drop (the car's own Wi-Fi off) |
+| Android Auto reading the phone's Wi-Fi itself, without the virtual USB phone in between | **works in the Golf** (2026-12-28, parked and one drive), less work for the unit. Not on the wireless card: a separate test for `ER_VWG13_P4521`, see [direct](direct/README.txt) |
+| Faster start | Golf, 2026-12-28: Android Auto 40 s after the unit starts (45 to 52 s before). The phone takes 4 to 12 s of that to join |
 | Hotspot switched on and its password found by itself | works in the Golf |
 | Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back |
 | Coming back after a drop while the unit stays on | not reliable: see [Known problems](#known-problems) |
 | The factory menu forgetting a phone after one failed start, or staying on "connecting" (cable and wireless) | a separate test, [reconnect](reconnect/README.txt), only for `ER_VWG13_P4521` with `MU1367`, not on the wireless card. Tested on a computer, **no car yet** |
-| Pausing the car's own Wi-Fi, new hotspot name and password, channel and width | built, not proven in a car |
+| Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start |
+| New hotspot name and password, channel and width | built, not proven in a car |
 | 52 other trains | prepared from their firmware, no car yet |
 | VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. No car yet |
 | Settings page | on 48 of the 54 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
@@ -145,9 +148,9 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 | 8. Hotspot width: 20 / 40 MHz | 40 MHz | at once |
 | 9. Everything here: off / on | on | after a restart |
 
-- **Start by itself** starts about half a minute after Bluetooth is up. If the unit did not run for 90 seconds after three such
+- **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. If the unit did not run for 90 seconds after three such
   starts in a row, it starts nothing any more until you switch the row off and on. It does nothing while the unit is in update mode.
-- **Car's own Wi-Fi**, paused: the search goes on 30 seconds after the phone has left. The hotspot is never touched. If you switch
+- **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. The search goes on 30 seconds after the phone has left. The hotspot is never touched. If the car is already on a network when you choose paused, it stays on it. If you switch
   the car's Wi-Fi off yourself during a pause, it is switched on again afterwards.
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's
   Apple chip and gives the iPhone the hotspot. On the 11 trains of [Testing CarPlay](#testing-carplay) the picture follows, if the

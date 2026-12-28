@@ -23,6 +23,8 @@ LIBS = {"libc.so.3", "libsocket.so.3", "libm.so.2"}
 EXPORTS = {
     "libaabt_probe.so": set(),
     "devu-wlaa.so": {"io_usb_dll_entry"},
+    # replaced on purpose, and handed on to the unit's own (wlaa_direct.c)
+    "libwlaa_direct.so": {"_ZN9Transport5startEv", "_ZN9Transport11waitForExitEv"},
 }
 LINKER = re.compile(r"^(_init|_fini|__bss.*|_bss_end__|_edata|_end|__end__|__data_start|__exidx_(start|end)|_btext|_stack|_start)$")
 PRIVATE = re.compile(rb"/(?:Users|Volumes|home)/[A-Za-z0-9._-]+")

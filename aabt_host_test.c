@@ -4,6 +4,7 @@
  * On a 64-bit host the packet's data pointer (+8) and length (+0xc) overlap,
  * so the fake send reads the bytes from tx; on the unit's 32-bit ARM they do not. */
 #define AABT_HOST_TEST 1
+#define READY_STEP 0
 #define WLAA_DIR "/tmp/aabt_test"
 static int fake_hotspot = 1;
 #define AP_CFG "/tmp/aabt_test_uaputl.cfg"
@@ -48,6 +49,10 @@ int main(void)
     put_file(READY, "10.173.189.1 7501\n"); assert(read_ready() && tcp_port == 7501);
     n = build_start_request(f);
     (void)setup_thread; (void)cp_thread;
+    {
+        static const uint8_t none[6], ff[6] = { 255, 255, 255, 255, 255, 255 }, car[6] = { 1, 2, 3, 4, 5, 6 };
+        assert(wait_for_stack(car) == 2 && wait_for_stack(none) == 30 && wait_for_stack(ff) == 30 && wait_for_stack(NULL) == 30);
+    }
     remove("/tmp/aabt.log");
     assert(n == (int)sizeof want && memcmp(f, want, n) == 0);
     assert(attrs[0].id == 1);                   /* the stack's record check wants 0x0001 first */

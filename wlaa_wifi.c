@@ -15,7 +15,8 @@
  *
  * wlaa_wifi <interface>. What to do is read again and again from
  * /tmp/wlaa.wifi_mode: "normal" (nothing), "paused" (while a phone is
- * connected; also without the file), "off" (always), "end" (put it back, end).
+ * connected, and from the start until the first one comes, at most FIRST_S:
+ * the phone goes first when the car starts; also without the file), "off" (always), "end" (put it back, end).
  * Log: /tmp/wlaa_wifi.log (64 KB cap); network names are never read or logged.
  */
 #include <stdio.h>
@@ -41,6 +42,9 @@
 #endif
 #ifndef HOLD_S
 #define HOLD_S 30             /* a phone that lost the hotspot is back within 12-20 s */
+#endif
+#ifndef FIRST_S
+#define FIRST_S 90            /* nobody came: the car may look for its networks */
 #endif
 #define PHONE   WLAA_DIR "/wlaa.phone"
 #define OFF     WLAA_DIR "/wlaa.off"
@@ -170,7 +174,8 @@ int main(int argc, char **argv)
 {
     const char *ifname = argc > 1 ? argv[1] : "mlan0";
     char m, last = 0;
-    int paused = access(PAUSED, F_OK) == 0, again = 0, told = 0, always, want, st;
+    int paused = access(PAUSED, F_OK) == 0, again = 0, told = 0, always, want, st, first = 1;
+    int64_t began = now_ms();
     signal(SIGTERM, on_term); signal(SIGINT, on_term); signal(SIGHUP, SIG_IGN); signal(SIGPIPE, SIG_IGN);
     lg("wlaa_wifi (%s %s) for %s%s", __DATE__, __TIME__, ifname,
        paused ? ", stopped by an earlier run" : "");
@@ -180,6 +185,11 @@ int main(int argc, char **argv)
         last = m;
         always = m == 'o';
         want = m == 'n' ? 0 : always ? access(OFF, F_OK) != 0 : phone_here();
+        if (first && (m == 'n' || want || now_ms() - began > FIRST_S * 1000)) {
+            if (m == 'p' && !want) lg("no phone came: the car's Wi-Fi may search");
+            first = 0;
+        }
+        if (first && access(OFF, F_OK) != 0) want = 1;
         if (want) {
             st = client_state(ifname);
             if (st == C_NONE) { if (!told++) lg("the Wi-Fi client does not answer"); }

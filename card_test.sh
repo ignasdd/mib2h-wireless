@@ -309,6 +309,7 @@ boot; [ ! -f /tmp/mnt_args ] && [ ! -f /tmp/wlaa.boot ] && ok || bad "boot: noth
 mv /tmp/keep/hotspot_* $A/
 sh $D/boot_switch.sh > /tmp/out 2>&1; grep -q 'Start by itself: ON' /tmp/out && ok || bad "start by itself on"
 boot; [ -f /tmp/mnt_args ] && grep -q '^started by itself' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || { bad "boot start"; cat /tmp/wlaa.boot; }
+[ `grep -c '^radio' /tmp/hs_calls` -eq 1 ] && [ `grep -c '^find' /tmp/hs_calls` -eq 1 ] && ok || { bad "boot start: password first, channel looked at once"; cat /tmp/hs_calls; }
 $B > /tmp/o1 2>&1; sleep 1; [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "second btstack start in a boot starts nothing"
 mkdir -p /dev/ooc; echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && grep -q 'mode swdl' /tmp/wlaa.boot && ok || bad "boot in update mode"
 echo normal > /dev/ooc/startup; AABT_PROVEN=20

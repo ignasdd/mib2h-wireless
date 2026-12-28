@@ -150,9 +150,8 @@ static void cp_round(int *sock, unsigned *gen)
 static int cp_store_address(const volatile uint8_t *a)
 {
     char t[20];
-    int i, z = 1, f = 1, fd, ok;
-    for (i = 0; i < 6; i++) { if (a[i]) z = 0; if (a[i] != 0xff) f = 0; }
-    if (z || f) return 0;
+    int fd, ok;
+    if (!address_known(a)) return 0;
     snprintf(t, sizeof t, "%02X:%02X:%02X:%02X:%02X:%02X\n", a[5], a[4], a[3], a[2], a[1], a[0]);
     unlink(CP_BT);
     fd = open(CP_BT, O_WRONLY | O_CREAT | O_EXCL, 0600);
@@ -169,11 +168,11 @@ static void *cp_thread(void *arg)
     const volatile uint8_t *own;
     int i, rc = -1, sock = -1;
     (void)arg;
-    own = bs->own ? (const uint8_t *)dlsym(RTLD_DEFAULT, "bt") : NULL;
+    own = own_address();
     if (!own) { lg("CarPlay: not prepared for this btstack"); return NULL; }
-    sleep(30);
+    wait_for_stack(own);
     while (!cp_port()) sleep(2);
-    for (i = 0; i < 30 && !cp_store_address(own + bs->own); i++) sleep(2);
+    for (i = 0; i < 30 && !cp_store_address(own); i++) sleep(2);
     if (i == 30) { lg("CarPlay: the car's Bluetooth address is not known, giving up"); return NULL; }
     *(void (**)(void *, uint8_t *))(chan + 8) = cp_callback;
     *(uint16_t *)(chan + 0xc) = 0x13ab;

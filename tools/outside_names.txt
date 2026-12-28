@@ -2,6 +2,7 @@
 # A new one: check that the units have it, then add it.
 MsgSendPulse
 TimerTimeout
+__cmsg_alignbytes
 __get_errno_ptr
 _exit
 _fini_array
@@ -14,6 +15,7 @@ atexit
 atoi
 atol
 bind
+chmod
 clock_gettime
 close
 closedir
@@ -32,7 +34,9 @@ fopen
 fork
 free
 fscanf
+fstat
 fsync
+ftruncate
 fwrite
 getenv
 getpid
@@ -47,6 +51,7 @@ memcmp
 memcpy
 memmove
 memset
+mmap
 mmap64
 munmap
 nanosleep
@@ -75,8 +80,10 @@ puts
 read
 readdir
 recv
+recvmsg
 select
 send
+sendmsg
 setenv
 setsid
 setsockopt

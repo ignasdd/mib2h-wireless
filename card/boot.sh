@@ -28,7 +28,7 @@ while [ ! -e $USB_NODE ] || [ ! -f /tmp/uaputl.cfg ]; do
     sleep 2; n=$((n+1))
     if [ $n -ge 60 ]; then break; fi
 done
-sleep ${AABT_SETTLE:-15}
+sleep ${AABT_SETTLE:-5}
 N=`cat $G/boots 2>/dev/null`
 case "$N" in 0|1|2|3) ;; *) N=0 ;; esac
 if [ $N -ge 3 ]; then
@@ -41,10 +41,14 @@ echo $N > $G/boots 2>/dev/null
 sync
 if [ "`cat $G/boots 2>/dev/null`" != $N ]; then echo "not started: cannot keep count in $G" > $L; exit 0; fi
 if [ $AUTO -eq 1 ]; then echo "started by itself:" > $L; else echo "only the hotspot's channel and width:" > $L; fi
+if [ $AUTO -eq 1 ] && [ -f $A/wlaa_hotspot ]; then
+    $A/wlaa_hotspot find < /dev/null > /dev/null 2>&1 &       # the password, ready before the phone asks
+fi
 if [ $RADIO -eq 1 ] && [ -f $A/wlaa_hotspot ] && [ ! -f /tmp/wlaa.hotspot_watch ]; then
     : > /tmp/wlaa.hotspot_watch
     $A/wlaa_hotspot radio < /dev/null > /dev/null 2>&1
     echo "hotspot running on: `$A/wlaa_hotspot running < /dev/null 2>/dev/null` (channel, MHz)" >> $L
+    WLAA_RADIO=done; export WLAA_RADIO                         # wlaa_start.sh need not wait for it again
     $A/wlaa_hotspot watch < /dev/null > /dev/null 2>&1 &      # again whenever the unit starts its hotspot anew
 fi
 if [ $AUTO -eq 1 ]; then sh $A/wlaa_start.sh >> $L 2>&1; fi

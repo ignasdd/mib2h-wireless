@@ -24,6 +24,10 @@
  * (Copyright 2026 korhojoa, Apache-2.0), changed: the connection comes first
  * and the device second, no policy files, one phone at a time.
  *
+ * With the switch D_USE there and wlaa_direct.c in the unit's Android Auto,
+ * the virtual phone only announces the phone: Android Auto then gets the Wi-Fi
+ * connection itself and the bulk pipes stay empty (wlaa_direct.h).
+ *
  * Loaded by wlaa_start.sh only, never at boot; a restart clears it. It is
  * never unloaded: /tmp/wlaa.off makes it unplug and stop listening.
  * Log: /tmp/wlaa.log (512 KB cap). No phone data is logged.
@@ -47,10 +51,16 @@
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include "wlaa_ddk.h"
-#ifndef WLAA_HOST_TEST
-#include <sys/mman.h>
-#include <sys/neutrino.h>
+#include "wlaa_direct.h"
 #include <sys/ioctl.h>
+#include <sys/mman.h>
+#ifndef FIONREAD
+#include <sys/filio.h>
+#endif
+#ifndef WLAA_HOST_TEST
+#include <sys/neutrino.h>
+#include <sys/syspage.h>
+#include <dlfcn.h>
 #include <net/if.h>
 #include <net/if_media.h>
 #include <sys/sockio.h>
@@ -338,6 +348,9 @@ static uint32_t submit(int is_in, void *urb, uintptr_t phys, uint32_t len, int l
 }
 
 /* ---- plugging and unplugging ---------------------------------------------- */
+static int pipes_open;            /* mx: bulk pipes of ours that a program has open */
+static int direct;                /* mx: the phone's connection is with Android Auto */
+
 static void rescan(void)
 {
 #ifndef WLAA_HOST_TEST
@@ -376,7 +389,7 @@ static void plug(void)
     int i, waiting = 1;
     pthread_mutex_lock(&mx);
     out_bytes = in_bytes = 0; held = give_back = 0; held_urb = NULL; n_cancelled = n_returned = n_dead = 0; pipe_closed = 0; setup_logged = 0;
-    plugged = 1; change_pending = 1;
+    plugged = 1; change_pending = 1; direct = 0; pipes_open = 0;
     pthread_mutex_unlock(&mx);
     lg("virtual phone plugged in");
     for (i = 0; i < 10 && waiting; i++) {
@@ -641,6 +654,195 @@ static void write_ready(void)
     close(fd);
 }
 
+/* ---- the direct way: Android Auto takes the connection itself --------------- */
+static int dir_s = -1;            /* where Android Auto asks */
+static int owner = -1;            /* the Android Auto that asked: open as long as it runs */
+static uint32_t owner_pid;
+static struct d_page *dpage;
+
+static void direct_open(void)
+{
+    struct sockaddr_un a;
+    int fd;
+    while (dir_s >= 0 && (fd = accept(dir_s, NULL, NULL)) >= 0) close(fd);   /* who asked before this phone came */
+    if (dir_s >= 0) return;
+    if (!dpage) {
+        void *p;
+        fd = open(D_PAGE, O_RDWR | O_CREAT, 0600);
+        if (fd < 0) return;
+        if (ftruncate(fd, sizeof *dpage) != 0) { close(fd); return; }
+        p = mmap(NULL, sizeof *dpage, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+        close(fd);
+        if (p == MAP_FAILED) return;
+        dpage = p;
+    }
+    fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return;
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+    memset(&a, 0, sizeof a);
+    a.sun_family = AF_UNIX;
+    strcpy(a.sun_path, D_SOCK);
+    unlink(D_SOCK);
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) != 0 || listen(fd, 2) != 0) {
+        static int told;
+        if (!told++) lg("the direct way is not available: errno %d. USB is used", errno);
+        close(fd);
+        return;
+    }
+    chmod(D_SOCK, 0600);
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    dir_s = fd;
+}
+
+/* An Android Auto that is about to start asks: is this phone yours to give?
+ * Only if it has opened OUR pipes (else it has a phone on a cable) and nothing
+ * has been said over them yet. Returns 1 when it has the connection. */
+static int direct_offer(int fd)
+{
+    struct timeval tv = { 1, 0 };
+    uint32_t pid = 0;
+    int c, x = -1, ours;
+    char yes = 0;
+    if (dir_s < 0 || (c = accept(dir_s, NULL, NULL)) < 0) return 0;
+    fcntl(c, F_SETFD, FD_CLOEXEC);
+    fcntl(c, F_SETFL, fcntl(c, F_GETFL) & ~O_NONBLOCK);
+    setsockopt(c, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    if (!d_recv(c, &pid, &x)) { if (x >= 0) close(x); close(c); return 0; }
+    if (x >= 0) close(x);
+    pthread_mutex_lock(&mx);
+    ours = plugged && pipes_open > 0;
+    pthread_mutex_unlock(&mx);
+    if (!ours) { d_send(c, D_USB, -1); close(c); return 0; }
+    if (owner >= 0) close(owner);
+    owner = c; owner_pid = pid;
+    pthread_mutex_lock(&mx);
+    ours = !out_bytes && !in_bytes && !rx_len && !held && !give_back && !oldest(out_x);
+    pthread_mutex_unlock(&mx);
+    if (!ours || fd < 0 || access(D_USE, F_OK) != 0) {
+        d_send(c, D_USB, -1);
+        lg("Android Auto runs over the virtual USB phone%s", ours ? "" : ": the talk had begun already");
+        return 0;
+    }
+    if (!d_send(c, D_DIRECT, fd)) { lg("the connection could not be handed over: errno %d. USB is used", errno); return 0; }
+    if (recv(c, &yes, 1, 0) != 1 || yes != D_YES) {
+        /* 'N': it stays with USB, and so do we. No answer: it may have it or not, so nobody may go on with it. */
+        lg("Android Auto did not take the connection%s", yes == D_NO ? ". USB is used" : ": starting over");
+        if (yes != D_NO) shutdown(fd, SHUT_RDWR);
+        return 0;
+    }
+    pthread_mutex_lock(&mx);
+    direct = 1; data_fd = -1; stream_gen++;       /* not shut down: it is in use */
+    pthread_mutex_unlock(&mx);
+    return 1;
+}
+
+/* How busy the unit is: the same line for both ways, so that they can be compared. */
+#ifdef WLAA_HOST_TEST
+static void load_line(int first) { (void)first; }
+#else
+/* Looked up, not linked: a unit without them only misses this line. */
+static int (*clock_id)(pid_t, int);
+static int n_cpu;
+static uint64_t cpu_ns(int pid, int tid)
+{
+    struct timespec t;
+    int id = clock_id(pid, tid);
+    if (id == -1 || clock_gettime(id, &t) != 0) return 0;
+    return (uint64_t)t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+static void load_line(int first)
+{
+    static uint64_t t0, idle0, aa0, usb0;
+    static uint32_t pid0;
+    uint64_t t = (uint64_t)now_ms() * 1000000ull, idle = 0, aa, usb, all;
+    int i, n;
+    struct stat st;
+    if (!n_cpu) {
+        struct syspage_entry **sp = (struct syspage_entry **)dlsym(RTLD_DEFAULT, "_syspage_ptr");
+        clock_id = (int (*)(pid_t, int))dlsym(RTLD_DEFAULT, "ClockId");
+        n_cpu = clock_id && sp && *sp ? (*sp)->num_cpu : -1;
+        if (n_cpu < 0) lg("this unit does not tell how busy it is");
+    }
+    if (n_cpu < 1) return;
+    n = n_cpu;
+    for (i = 1; i <= n; i++) idle += cpu_ns(1, i);     /* the kernel's idle threads, one per core */
+    aa = owner >= 0 && owner_pid ? cpu_ns((int)owner_pid, 0) : 0;
+    usb = cpu_ns(getpid(), 0);
+    all = (t - t0) * n / 1000;                         /* tenths of a percent of all cores */
+    if (!first && all && owner_pid == pid0) {
+        unsigned bi = (unsigned)((idle - idle0) / all);
+        unsigned ba = (unsigned)((aa - aa0) / all), bu = (unsigned)((usb - usb0) / all);
+        lg("%s: unit %u.%u%% busy, Android Auto %u.%u%%, USB program %u.%u%%, %lu MB free",
+           direct ? "DIRECT" : "USB", bi < 1000 ? (1000 - bi) / 10 : 0, bi < 1000 ? (1000 - bi) % 10 : 0,
+           ba / 10, ba % 10, bu / 10, bu % 10, stat("/proc", &st) == 0 ? (unsigned long)(st.st_size / 1048576) : 0ul);
+    }
+    t0 = t; idle0 = idle; aa0 = aa; usb0 = usb; pid0 = owner_pid;
+}
+#endif
+
+/* Android Auto has the connection. Here we only watch, and unplug when it is over. */
+static const char *serve_direct(int fd, int s, int *next)
+{
+    int64_t since = now_ms(), report = since, beat = 0, phone_beat = 0, link_at = 0, left = 0, read_ok = since, unread = 0;
+    uint32_t rx = 0, last_in = 0, last_out = 0, silent;
+    int linked = 0, link, waiting, runs = 0, closed;
+    const char *why = NULL;
+    lg("DIRECT: Android Auto has the connection, the virtual USB phone only announces it");
+    while (!why) {
+        struct pollfd p[2];
+        char c;
+        p[0].fd = s; p[0].events = POLLIN; p[0].revents = 0;
+        p[1].fd = owner; p[1].events = POLLIN; p[1].revents = 0;
+        if (poll(p, 2, 200) < 0 && errno != EINTR) why = "poll failed";
+        if (p[1].revents && recv(owner, &c, 1, 0) <= 0) why = "the unit ended Android Auto";
+        if (p[0].revents && (*next = accept_phone(s)) >= 0) why = "the phone connected again";
+        if (now_ms() - phone_beat >= 1000) { phone_beat = now_ms(); write_time(PHONE); }
+        pthread_mutex_lock(&mx);
+        out_bytes = dpage->tx; in_bytes = dpage->rx; closed = pipe_closed;
+        pthread_mutex_unlock(&mx);
+        waiting = 0;
+        if (ioctl(fd, FIONREAD, &waiting) != 0) waiting = 0;
+        if (dpage->rx != rx || !waiting) {
+            if (dpage->rx != rx && now_ms() - beat >= 1000) { beat = now_ms(); write_time(ACTIVE); }
+            rx = dpage->rx; read_ok = now_ms();
+        }
+        if (now_ms() - read_ok > unread) unread = now_ms() - read_ok;
+        if (!runs && dpage->rx && dpage->tx) {
+            runs = 1;
+            lg("the unit started Android Auto");
+            write_state("Android Auto is running, direct\n");
+        }
+        if (now_ms() - link_at >= 200) {
+            link_at = now_ms();
+            link = hotspot_link();
+            if (link == 1) { linked = 1; left = 0; }
+            else if (link == 0 && linked && !left) left = link_at;
+            else if (link < 0) left = 0;
+        }
+        silent = (uint32_t)now_ms() - dpage->last_rx;
+        if (silent > 0x7fffffffu) silent = 0;          /* it arrived just now */
+        if (rx > RUNNING_BYTES && !why) {
+            if (now_ms() - read_ok > WLAA_STUCK_MS) why = "the unit stopped reading";
+            else if (!waiting && left && now_ms() - left > WLAA_LEFT_MS && silent > WLAA_LEFT_MS) why = "the phone left the hotspot";
+            else if (!waiting && silent > WLAA_SILENT_MS) why = "the phone went silent";
+        }
+        if (closed) why = "the unit ended Android Auto";
+        else if (dpage->ended) why = dpage->ended == 1 ? "the phone ended the connection" : "the connection was lost";
+        if (!runs && now_ms() - since > WLAA_AWAY_MS) why = "the unit did not start Android Auto";
+        if (access(OFF, F_OK) == 0) why = "switched off";
+        if (now_ms() - report >= 10000) {
+            uint32_t worst = __sync_lock_test_and_set(&dpage->worst, 0);
+            lg("10 s: %lu bytes to the phone, %lu from it, %d waiting; longest silence %lu ms, %lu over 250 ms so far; longest without a read %ld ms",
+               (unsigned long)(dpage->tx - last_out), (unsigned long)(dpage->rx - last_in), waiting,
+               (unsigned long)worst, (unsigned long)dpage->stalls, (long)unread);
+            load_line(0);
+            last_out = dpage->tx; last_in = dpage->rx; unread = 0; report = now_ms();
+        }
+    }
+    shutdown(fd, SHUT_RDWR);                            /* for Android Auto too */
+    return why;
+}
+
 /* From plug to unplug. Returns a newer connection of the phone that replaces a
  * session that had started, or -1. *started: the unit really talked to it. */
 static int serve_phone(int fd, int s, int *started)
@@ -659,10 +861,13 @@ static int serve_phone(int fd, int s, int *started)
     getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &got, &blen);
     lg("phone connected over the hotspot (receive buffer %d)", got);
     write_state("a phone is connected, but Android Auto has NOT started yet\n");
+    direct_open();
+    load_line(1);
     plug();
     while (!why) {
         struct pollfd p[2];
         lost = NULL;
+        if (!runs && direct_offer(fd)) { why = serve_direct(fd, s, &next); break; }
         while (serve_in()) { }
         pthread_mutex_lock(&mx); keep = held + give_back; pthread_mutex_unlock(&mx);   /* only serve_in raises it */
         if (now_ms() - phone_beat >= 1000) { phone_beat = now_ms(); write_time(PHONE); }
@@ -746,6 +951,7 @@ static int serve_phone(int fd, int s, int *started)
             if (cancelled || returned || dead)
                 lg("reads given up by the unit so far: %lu; data put back: %lu; forgotten reads: %lu",
                    (unsigned long)cancelled, (unsigned long)returned, (unsigned long)dead);
+            load_line(0);
             worst = 0; stalls = 0; unread = 0;
             last_out = outb; last_in = inb; report = now_ms();
         }
@@ -753,6 +959,7 @@ static int serve_phone(int fd, int s, int *started)
     pthread_mutex_lock(&mx); *started = out_bytes > 0 && in_bytes > 0; pthread_mutex_unlock(&mx);
     unlink(ACTIVE);
     unplug(why);
+    if (owner >= 0) { close(owner); owner = -1; owner_pid = 0; }
     write_state("no phone is connected\n");
     if (fd >= 0) close_stream(fd);
     nap(WLAA_GONE_MS);
@@ -888,6 +1095,7 @@ static uint32_t ep_enable(struct w_hc *hc, void *dd, void *ed)
 {
     (void)hc; (void)dd;
     ed_priv(ed, ed_addr(ed) ? ed_addr(ed) : 0x100);
+    if (ed_addr(ed) & 0x0f) { pthread_mutex_lock(&mx); pipes_open++; pthread_mutex_unlock(&mx); }
     return 0;
 }
 static uint32_t ep_disable(struct w_hc *hc, void *ed)
@@ -899,7 +1107,8 @@ static uint32_t ep_disable(struct w_hc *hc, void *ed)
     if (!(a & 0x0f)) return 0;
     n = flush(a & 0x80 ? in_x : out_x);
     pthread_mutex_lock(&mx);
-    if (plugged && out_bytes) pipe_closed = 1;   /* before that the unit is only looking at the device */
+    if (pipes_open > 0) pipes_open--;
+    if (plugged && (out_bytes || direct)) pipe_closed = 1;   /* before that the unit is only looking at the device */
     pthread_mutex_unlock(&mx);
     lg("the unit closes pipe %02x (%d transfers waiting)", a, n);
     return 0;
