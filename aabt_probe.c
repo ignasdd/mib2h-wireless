@@ -383,6 +383,35 @@ static void rf_callback(void *chan, uint8_t *p)
     }
 }
 
+/* The car's own Bluetooth address in btstack's record "bt" (btstacks.h), or NULL. */
+static const volatile uint8_t *own_address(void)
+{
+    const uint8_t *p = bs && bs->own ? (const uint8_t *)dlsym(RTLD_DEFAULT, "bt") : NULL;
+    return p ? p + bs->own : NULL;
+}
+static int address_known(const volatile uint8_t *a)
+{
+    int i, z = 1, f = 1;
+    for (i = 0; i < 6; i++) { if (a[i]) z = 0; if (a[i] != 0xff) f = 0; }
+    return !z && !f;
+}
+
+/* Registering before btstack has set up its lists would crash it. The lists of
+ * RFCOMM and SDP are set up in one go when it starts (P4521: 0x1d5fa8, in the
+ * same record); its own address comes later, from the Bluetooth chip. So: known
+ * address = ready, for Android Auto and CarPlay alike. Never later than the 30 s
+ * that ran in the car until now. Returns the seconds waited. */
+#ifndef READY_STEP
+#define READY_STEP 2
+#endif
+static int wait_for_stack(const volatile uint8_t *a)
+{
+    int s = 0;
+    while (s < 28 && !(a && address_known(a))) { sleep(READY_STEP); s += 2; }
+    sleep(READY_STEP);                               /* what btstack itself registers goes first */
+    return s + 2;
+}
+
 #include "wcp_bridge.h"
 
 static void *setup_thread(void *arg)
@@ -391,8 +420,9 @@ static void *setup_thread(void *arg)
     uint32_t *rec = rec_mem;
     int i, rc = -1;
     (void)arg;
-    lg("waiting 30 s for the Bluetooth stack");
-    sleep(30);
+    lg("waiting for the Bluetooth stack, 30 s at most");
+    i = wait_for_stack(own_address());
+    lg("Bluetooth stack: %s after %d s", i < 30 ? "ready" : "not seen ready, going on", i);
     find_card();
     lg("aabt_probe step 2b (%s %s); card log %s", __DATE__, __TIME__, card_log[0] ? card_log : "none");
     lg("waiting for the USB half (green menu > Wireless > Start)");

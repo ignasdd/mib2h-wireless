@@ -147,7 +147,7 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 
 - **Start by itself** starts about half a minute after Bluetooth is up. If the unit did not run for 90 seconds after three such
   starts in a row, it starts nothing any more until you switch the row off and on. It does nothing while the unit is in update mode.
-- **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. the search goes on 30 seconds after the phone has left. The hotspot is never touched. If you switch
+- **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. The search goes on 30 seconds after the phone has left. The hotspot is never touched. If you switch
   the car's Wi-Fi off yourself during a pause, it is switched on again afterwards.
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's
   Apple chip and gives the iPhone the hotspot. On the 11 trains of [Testing CarPlay](#testing-carplay) the picture follows, if the

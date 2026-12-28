@@ -28,7 +28,7 @@ while [ ! -e $USB_NODE ] || [ ! -f /tmp/uaputl.cfg ]; do
     sleep 2; n=$((n+1))
     if [ $n -ge 60 ]; then break; fi
 done
-sleep ${AABT_SETTLE:-15}
+sleep ${AABT_SETTLE:-5}
 N=`cat $G/boots 2>/dev/null`
 case "$N" in 0|1|2|3) ;; *) N=0 ;; esac
 if [ $N -ge 3 ]; then

@@ -3,7 +3,7 @@ import os, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 here = os.path.dirname(os.path.abspath(__file__)); T = tempfile.mkdtemp(prefix="wfi", dir="/tmp")
 exe = T + "/w"
 subprocess.check_call(["cc", "-Wall", "-Wextra", "-Werror", "-fsanitize=address", "-DWLAA_DIR=\"%s\"" % T, "-DCTRL_DIR=\"%s\"" % T,
-                       "-DHOLD_S=2", "-DFIRST_S=0", "-o", exe, here + "/wlaa_wifi.c"])
+                       "-DHOLD_S=2", "-DFIRST_S=-1", "-o", exe, here + "/wlaa_wifi.c"])
 subprocess.check_call(["cc", "-Wall", "-Wextra", "-Werror", "-DWLAA_DIR=\"%s\"" % T, "-DCTRL_DIR=\"%s\"" % T, "-DHOLD_S=1", "-DFIRST_S=4", "-o", exe + "1", here + "/wlaa_wifi.c"])
 class Client:
     def __init__(s): s.state = "SCANNING"; s.cmds = []; s.deaf = False; s.s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM); s.s.bind(T + "/mlan0"); threading.Thread(target=s.run, daemon=True).start()
@@ -34,7 +34,7 @@ def start(): return subprocess.Popen([exe, "mlan0"])
 n = 0
 def ok(v, w):
     global n; n += 1
-    if not v: print("FAIL:", w, c.state, c.cmds); print(open(T + "/wlaa_wifi.log").read()); os._exit(1)
+    if not v: print("FAIL:", w, c.state, c.cmds); print(open(T + "/wlaa_wifi.log").read(), flush=True); os._exit(1)
 p = start(); time.sleep(1.5); ok(not c.cmds, "no phone: nothing sent")
 beat.set(); ok(until(lambda: c.state == "DISCONNECTED"), "phone: search stopped"); time.sleep(1.2); ok(c.cmds == ["DISCONNECT"], "stopped once")
 c.state = "ASSOCIATING"; ok(until(lambda: c.state == "DISCONNECTED", 2), "switched on during a session: stopped again")
