@@ -264,6 +264,18 @@ static void lost_reads(int fd)
     assert(send(fd, "once", 4, 0) == 4 && wait_done(&pool[1], 1000) && pool[1].alen == 4 && !memcmp(r, "once", 4) && !is_done(&pool[0]));
     printf("lost reads: %d after the answer, %d before it\n", late, early);
 }
+/* issue 11: whoever reads the phone's marker while it is renewed finds a time in it, every time */
+static volatile int marks_end;
+static void *marks(void *a) { (void)a; while (!__sync_fetch_and_add(&marks_end, 0)) write_time(PHONE); return NULL; }
+static void marker_test(void)
+{
+    pthread_t t; int i;
+    write_time(PHONE); assert(stamp(PHONE));
+    pthread_create(&t, NULL, marks, NULL);
+    for (i = 0; i < 20000; i++) assert(stamp(PHONE));
+    __sync_fetch_and_add(&marks_end, 1); pthread_join(t, NULL); unlink(PHONE);
+}
+
 int main(void)
 {
     uint8_t b[4096]; struct urb u, v, w; int fd, fd2, i; pthread_t t1, t2; uint32_t off, changed;
@@ -284,6 +296,7 @@ int main(void)
     mark(CP_ACTIVE, 0); fd = phone(); assert(closed_by_car(fd) && !present() && log_has("CarPlay has a phone")); close(fd);
     mark(CP_ACTIVE, 20);
     urb_new(&u); BULK->transfer(&hc, &u, ed_in, b, 10, W_LAST); assert(u.done && u.st == W_ST_ERROR);
+    marker_test();
     /* a phone arrives: the device appears and describes itself */
     keep_change = 1; fd = phone(); assert(wait_present(1, 2000)); keep_change = 0;
     hc_methods.check_port_status(&hc, &changed); assert(changed == 1);

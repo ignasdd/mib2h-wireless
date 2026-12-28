@@ -12,6 +12,12 @@ python3 tools/unit_shell_lint.py card scripts direct/card || bad "unit shell (ru
 python3 tools/unit_tool_options.py card || bad "options of the unit's tools (rule 4)"
 sh tests/unit_shell_lint_test.sh > /dev/null || bad "the shell linter's own test"
 grep -rnE '^[^#]*\bmv [^|;&]*/tmp/' card && bad "rename in /tmp (rule 4)"
+# a marker with the time of the last phone is never emptied first (issue 11)
+for w in 'write_time(const char' wlaa_usb.c 'put_time(const char' first_phone.h; do
+    case "$w" in *'('*) FN=$w; continue ;; esac
+    grep -q -F "$FN" "$w" && ! grep -A6 -F "$FN" "$w" | grep -q O_TRUNC || bad "$w: $FN empties the marker before it writes (rule 4)"
+done
+grep -n 'put_file(\(CP_ACTIVE\|PHONE\)' ./*.c ./*.h | grep -v _test.c && bad "a phone marker goes through put_time or write_time (rule 4)"
 
 # rule 5: no fixed card path. The menu screen has one by convention; install.sh rewrites it.
 # card/final/ runs inside the update and looks in both slots itself.

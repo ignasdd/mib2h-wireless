@@ -131,22 +131,26 @@ static int client_state(const char *ifname)
     return C_BUSY;                                   /* searching, or on its way into a network */
 }
 
-static int stamped(const char *file)
+/* No file: no phone. A file without a time in it is being written: the last time read still counts. */
+static int stamped(const char *file, long *last)
 {
     char b[32];
-    long t, now = (long)(now_ms() / 1000);
+    long t = 0, now = (long)(now_ms() / 1000);
     int n, fd;
     fd = open(file, O_RDONLY);
-    if (fd < 0) return 0;
+    if (fd < 0) return *last = 0;
     n = (int)read(fd, b, sizeof b - 1);
     close(fd);
-    if (n <= 0) return 0;
-    b[n] = 0;
-    t = strtol(b, NULL, 10);
-    return t > 0 && t <= now && now - t <= HOLD_S;
+    if (n > 0) { b[n] = 0; t = strtol(b, NULL, 10); }
+    if (t > 0) *last = t;
+    return *last > 0 && *last <= now && now - *last <= HOLD_S;
 }
 /* A phone of either kind. */
-static int phone_here(void) { return (access(OFF, F_OK) != 0 && stamped(PHONE)) || stamped(CP_ACTIVE); }
+static int phone_here(void)
+{
+    static long aa, cp;
+    return (access(OFF, F_OK) != 0 && stamped(PHONE, &aa)) || stamped(CP_ACTIVE, &cp);
+}
 
 static char mode(void)            /* n, p, o or e */
 {

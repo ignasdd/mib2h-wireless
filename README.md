@@ -32,9 +32,10 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 | Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back |
 | Coming back after a drop while the unit stays on | not reliable: see [Known problems](#known-problems) |
 | The factory menu forgetting a phone after one failed start, or staying on "connecting" (cable and wireless) | a separate test, [reconnect](reconnect/README.txt), only for `ER_VWG13_P4521` with `MU1367`, not on the wireless card. Tested on a computer, **no car yet** |
-| Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start |
+| Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start. Up to test2 it could come back on during a session (found in a Passat, [issue 11](https://github.com/mib2h/mib2h-wireless/issues/11)); fixed, not car-tested |
 | New hotspot name and password, channel and width | built, not proven in a car |
-| 52 other trains | prepared from their firmware, no car yet |
+| VW `K3342` | **works in a Passat** (frekbou, 2026-12-28, parked): Android Auto with picture, sound, touch, calls and the cockpit map, and it starts by itself |
+| 51 other trains | prepared from their firmware, no car yet |
 | VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. A tester's car has run both Android Auto and CarPlay |
 | Settings page | on 48 of the 54 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
 | Wireless CarPlay: picture, sound, touch | built for 18 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay). **Works in a VW `K4525`** (a tester's car, the version before the cockpit map) |
@@ -43,13 +44,13 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 
 ## Which cars
 
-54 trains are on the card; the install refuses every other one. **Two VW Golfs have run it: `P4521` (Android Auto) and `K4525` (both).** The others
+54 trains are on the card; the install refuses every other one. **Three VWs have run it: `P4521` and `K3342` (Android Auto), and `K4525` (both).** The others
 were compared with the Golf's firmware file by file (`tools/make_units.py`). After a first install Android
 Auto and "Start by itself" are on, on every train, and CarPlay on the 18 trains that show its picture; the first phone wins. A train is the firmware name without the last `_1` or `_2`.
 
 | Make | Trains (`MHI2_...`) |
 |---|---|
-| VW | `ER_VWG13_P4521` (**tested**), `ER_VWG13_K4525`, `ER_VWG11_` K3332, K3342, P3301, `US_VWG13_P3659`, `CN_VW48x_` P0627, P0841, P1102 |
+| VW | `ER_VWG13_P4521` (**tested**), `ER_VWG13_K4525`, `ER_VWG11_K3342` (**tested**), `ER_VWG11_` K3332, P3301, `US_VWG13_P3659`, `CN_VW48x_` P0627, P0841, P1102 |
 | Skoda | `ER_SKG13_` P4518, P4526, `ER_SKG11_` K3333, K3343 |
 | SEAT | `ER_SEG11_` K4522, P3302, P4193, P4517, P4709 |
 | Audi (Europe) | `AU37x_` P4203, P5089, `AU276_P5088`, `AU43x_P5098`, `AU57x_` K2570, K2589, K3663, P3634, `AU62x_` K3331, P5099, `AUG22_` K3346, P3241 |
@@ -72,10 +73,10 @@ Test cards are under [Releases](https://github.com/mib2h/mib2h-wireless/releases
    (Wireless) and in the green menu (Wireless > WirelessSettings). Coming from an earlier test card? Your switches stay as they were.
 4. **Phone.** If it has known this car before, forget the car everywhere first: in Bluetooth, in Android Auto
    ("Previously connected cars") and the saved hotspot in Wi-Fi. Then pair it again. Without this the first connection
-   is hard to get. Then: cable out, phone unlocked, Bluetooth and Wi-Fi on, "Wireless Android Auto" on in Android Auto's settings.
+   is hard to get. The phone's own mobile hotspot must be off, also in its routines. Then: cable out, phone unlocked, Bluetooth and Wi-Fi on, "Wireless Android Auto" on in Android Auto's settings.
 5. **Start:** it starts by itself, up to a minute after the unit. If not: green menu > Wireless > "2. Start" (or "Start now" on the settings page).
-6. **The first time only:** open the App (phone) menu on the unit and pick "Android Auto wireless" by hand. The unit
-   never starts a phone it doesn't know. You have 5 minutes.
+6. **The first time only:** open the App (phone) menu on the unit **before the phone connects**, and pick "Android Auto wireless" by hand as soon as it
+   appears: a phone may give up after 10 seconds. The unit never starts a phone it doesn't know. After three failed tries, restart the unit.
 7. Afterwards: green menu > Wireless > "1. Status and log to card".
 
 After every restart of the unit press Start again, unless you switched on "Start by itself".

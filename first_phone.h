@@ -48,6 +48,14 @@ static int stamped(const char *file, long span)
     fclose(f);
     return recent(at, span);
 }
+/* Written over in place, never emptied first: a reader would take an empty file for "no phone". */
+static void put_time(const char *file, const char *text)
+{
+    int fd = open(file, O_WRONLY | O_CREAT, 0644);
+    if (fd < 0) return;
+    if (write(fd, text, strlen(text)) < 0) { /* the next one comes in 2 s */ }
+    close(fd);
+}
 static int cp_session(void)
 {
     char b[512];
