@@ -9,6 +9,7 @@ steps 2a and 2b work on the Golf (`MHI2_ER_VWG13_P4521`), the only car tested.
 |---|---|---|
 | Bluetooth service, hand-over of the hotspot details | `aabt_probe.c` | no; only the addresses in `btstacks.h` and `btstacks_auto.h` |
 | Virtual USB phone | `wlaa_usb.c`, `wlaa_ddk.h` | no; network name and port come as mount options |
+| Direct way: the unit's Android Auto reads the phone itself (test card for `P4521` in `direct/`, no car yet) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
 | Facts of a train | `card/units/<train>.conf` | **yes**, one small file |
 | Install, start, stop, status, uninstall | `card/*.sh` | no; they read the unit's `.conf` |
 | The car's own Wi-Fi paused or off | `wlaa_wifi.c` | no; its network name is `STA_IF` in the `.conf` |

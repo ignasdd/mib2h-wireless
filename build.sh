@@ -24,16 +24,18 @@ docker run --rm --platform=linux/amd64 -v "$ROOT":/work -w /work qnx65-armv7-too
   $P-gcc -std=gnu11 -c $E/wlaa_ddk_check.c -o /dev/null
   $P-gcc -O2 -Wall -Wextra -Werror -shared -fPIC -fvisibility=hidden $E/wlaa_usb.c \
       -Wl,--exclude-libs,ALL -lsocket -o build/aabt/devu-wlaa.so
+  $P-gcc -O2 -Wall -Wextra -Werror -shared -fPIC -fvisibility=hidden $E/wlaa_direct.c \
+      -Wl,--exclude-libs,ALL -lsocket -o build/aabt/libwlaa_direct.so
   $P-gcc -O2 -Wall -Wextra -Werror $E/wlaa_wifi.c -lsocket -o build/aabt/wlaa_wifi
   $P-gcc -O2 -Wall -Wextra -Werror $E/wlaa_hotspot.c -lsocket -o build/aabt/wlaa_hotspot
   $P-gcc -O2 -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -I$E/iap2 $E/wcp_bt.c $E/iap2/iap2_link.c $E/iap2/iap2_msg.c \
       $E/iap2/iap2_auth.c $E/iap2/iap2_ident.c $E/iap2/mfi_signer.c $E/iap2/mfi_i2c_qnx.c -lsocket -o build/aabt/wcp_bt
-  $P-strip --strip-debug build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt
+  $P-strip --strip-debug build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/libwlaa_direct.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt
   for f in wlaa_wifi wlaa_hotspot wcp_bt; do echo "$f needs:" `$P-readelf -d build/aabt/$f | sed -n "s/.*NEEDED.*\[\(.*\)\]/\1/p"`; done
-  for f in libaabt_probe devu-wlaa; do echo "$f needs:" `$P-readelf -d build/aabt/$f.so | sed -n "s/.*NEEDED.*\[\(.*\)\]/\1/p"`; done
+  for f in libaabt_probe devu-wlaa libwlaa_direct; do echo "$f needs:" `$P-readelf -d build/aabt/$f.so | sed -n "s/.*NEEDED.*\[\(.*\)\]/\1/p"`; done
   echo "exports:" `$P-nm -D --defined-only build/aabt/devu-wlaa.so | sed "s/.* //"`
   $P-nm -D --undefined-only build/aabt/devu-wlaa.so | sed "s/.* //" > build/aabt/devu-wlaa.undef'
-python3 -I tools/exe_check.py build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt
+python3 -I tools/exe_check.py build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/libwlaa_direct.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt
 wait $HOST; wait $WIFI      # the driver test is about timing: the next ones start after it
 python3 -I wlaa_hotspot_test.py & HOT=$!
 bash wcp_test.sh build/wcp_test & WCP=$!
