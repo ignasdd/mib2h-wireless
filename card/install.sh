@@ -123,8 +123,9 @@ elif [ $PUT -eq 1 ] && [ -d "$A/cp" ]; then
     if sh "$D/cp/menu.sh" off && mount -uw "$APP_MOUNT" 2>/dev/null; then rm -rf "$A/cp"
     else say "CarPlay's menu part could not be taken away: uninstall, then install again."; fi
 fi
-# Everything starts switched off, on every train.
-if [ $PUT -eq 1 ] && [ $FIRST -eq 1 ]; then : > "$A/aa_off" || PUT=0; fi
+# A first install switches Android Auto and "Start by itself" on: who installs this wants it (owner, 2026-12-28).
+# CarPlay is the other choice, only one of the two can run. A later install keeps the choices made.
+if [ $PUT -eq 1 ] && [ $FIRST -eq 1 ]; then : > "$A/autostart" || PUT=0; fi
 if [ $PUT -eq 0 ]; then
     undo; say "Copying the test files failed. The Bluetooth program was not changed."; exit 1
 fi
@@ -145,8 +146,16 @@ fi
 sh "$D/settings_page.sh" auto
 sh "$D/page_section.sh" | while read -r l; do say "$l"; done
 sh "$A/page.sh"
+# 6. The direct way, on every train. It has its own checks and needs the cluster map; when one says no,
+# nothing is changed and Android Auto goes through the virtual USB phone.
+if [ -f "$D/direct/install.sh" ]; then
+    if sh "$D/direct/install.sh" > /tmp/wlaa.direct_out 2>&1; then say "Direct way: `if [ -f /mnt/app/eso/lib/mib2h_direct/on ]; then echo "installed and on"; else echo "installed, switched off"; fi`."
+    else say "Direct way: not installed, the virtual USB phone is used. `sed -n '$p' /tmp/wlaa.direct_out`"; fi
+    rm -f /tmp/wlaa.direct_out
+    sh "$A/page.sh"
+fi
 if [ $PICTURE -eq 1 ]; then say "CarPlay's picture test is on this unit, switched off until you switch CarPlay on."; fi
-say "Installed. Restart the unit (hold the volume knob) before using Start in the menu."
+say "Installed. Restart the unit (hold the volume knob)."
 if [ "$TESTED" != yes ]; then
     say "NOT TESTED in a car with this firmware: it was only compared with the tested one."
 fi

@@ -6,6 +6,7 @@ case "$1:$2" in
     ANDROID_AUTO:0|ANDROID_AUTO:1) sh "$H/switch.sh" aa $2 ;;
     CARPLAY:0|CARPLAY:1) sh "$H/switch.sh" cp $2 ;;
     START_BY_ITSELF:0|START_BY_ITSELF:1) sh "$H/switch.sh" boot $2 ;;
+    DIRECT:0|DIRECT:1) sh "$H/switch.sh" direct $2 ;;
     HOTSPOT:0) sh "$H/hotspot_switch.sh" off ;;
     HOTSPOT:1) sh "$H/hotspot_switch.sh" on ;;
     HOTSPOT_CHANNEL:?|HOTSPOT_CHANNEL:1[01]) sh "$H/hotspot_radio.sh" channel $2 ;;

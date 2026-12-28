@@ -1,7 +1,7 @@
 The settings page on this card: where it comes from
 ===================================================
 settings/vw, audi, audi-old, porsche: built from https://github.com/mib2h/mib2h-settings (GPL-3.0-or-later)
-  vw: commit 907dd72    audi: commit ba718e7    audi-old: commit 7ba412e    porsche: commit fc17ace
+  vw and audi: commit f984773    audi-old: commit 7ba412e    porsche: commit fc17ace
   VW page and patcher adapted from https://github.com/chrzanowy/mhi2-aid-carplay and
   https://github.com/omonob/MHI2-Carplay-Maps. K3342 fixes found by frekbou. ASM (BSD-3) is used to build, not included.
 The licence is LICENSE-GPL3.txt on this card.

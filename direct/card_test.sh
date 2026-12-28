@@ -18,7 +18,7 @@ unit()
     cp -R /card/. $CARD/
     # the start-up file as the cluster map leaves it
     sed 's|"envs":\["LD_LIBRARY_PATH=/eso/lib:/mnt/app/usr/lib:/mnt/app/armle/lib:/mnt/app/armle/graphics|"envs":["LD_PRELOAD=/eso/lib/gal_dualscreen/libgal_hook.so", "GAL_DUALSCREEN_ENABLE=1", "LD_LIBRARY_PATH=/eso/lib:/mnt/app/usr/lib:/mnt/app/armle/lib:/mnt/app/armle/graphics|' /json > $J
-    echo "the earlier virtual phone" > $A/devu-wlaa.so
+    echo "the earlier virtual phone" > $A/devu-wlaa.so; echo "TRAIN=x" > $A/unit.conf
     # stands in for the unit's checker: says so when a library is loaded into it, refuses an unbalanced file
     { echo '#!/bin/sh'; echo 'if [ -n "$WLAA_DIRECT_CHECK" ]; then n=2; [ -f /tmp/sim_one ] && n=1; i=0; while [ $i -lt $n ]; do echo "wlaa_direct loaded"; i=$((i+1)); done; fi'
       echo '[ -f /tmp/sim_badjson ] && case "$2" in *mib2h-new) exit 1 ;; esac'; echo '[ -s "$2" ] && [ `grep -o "{" "$2" | wc -l` = `grep -o "}" "$2" | wc -l` ]'; } > /mnt/app/eso/bin/jsonlint; chmod 755 /mnt/app/eso/bin/jsonlint
@@ -50,7 +50,7 @@ for slot in /fs/sda0 /fs/sdb0; do
 done
 # refused, and nothing changed
 try() { ready; grep "^NOT INSTALLED" $D/update_result.txt > /dev/null; ok $? "$1: refused"; [ ! -d $P ]; ok $? "$1: no files"; same "$1: nothing changed"; }
-unit; echo "Current train = 'MHI2_ER_AU37x_P5089'" > /net/rcc/dev/shmem/version.txt; try "another train"
+unit; rm $A/unit.conf; snap | grep -v direct.esd > /tmp/s0; try "a unit Wireless did not check"
 unit; cp /json $J; snap | grep -v direct.esd > /tmp/s0; try "no cluster map"
 unit; rm $A/devu-wlaa.so; snap | grep -v direct.esd > /tmp/s0; try "no Wireless"
 unit; echo x > $D/libwlaa_direct.so; try "a cut library on the card"

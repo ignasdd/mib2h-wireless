@@ -32,6 +32,11 @@ finish() { app_mount_finish; }
 trap finish EXIT
 say "=== aabt uninstall"
 if [ -z "$BTSTACK_SIZE" ]; then say "Not a supported unit. Nothing changed."; exit 1; fi
+# The direct way first: its library stays when the start-up file still names it, and does nothing without the rest.
+DIRECT_LEFT=0
+if [ -d /mnt/app/eso/lib/mib2h_direct ] && [ -f "$D/direct/uninstall.sh" ]; then
+    if sh "$D/direct/uninstall.sh" > /dev/null 2>&1; then say "Direct way removed."; else DIRECT_LEFT=1; fi
+fi
 if [ -f /tmp/wlaa.loaded ]; then : > /tmp/wlaa.off; fi
 if [ -f /tmp/wcp.ready ]; then echo 0 > /tmp/wcp.ready; fi
 if [ -f /ramdisk/wlcp/airplayd.run ]; then : > /tmp/wcp.stop; sleep 3; fi
@@ -78,5 +83,6 @@ rm -rf /mnt/app/eso/aabt /mnt/ota/aabt
 rm -f /mnt/app/eso/hmi/engdefs/aabt.esd /mnt/app/eso/hmi/lsd/mibsettings/apps/mib2h-wireless.* /tmp/wlaa.page
 sync
 if [ $PAGE_LEFT -eq 1 ]; then say "THE SETTINGS PAGE IS STILL THERE: uninstall again with the card it came from. The rest is removed."; exit 1; fi
+if [ $DIRECT_LEFT -eq 1 ]; then say "THE DIRECT WAY IS STILL THERE: uninstall again with this card. The rest is removed."; exit 1; fi
 say "Test removed. Restart the unit. The backup stays on the card: $D/backup/btstack"
 exit 0

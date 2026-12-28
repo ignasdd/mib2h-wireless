@@ -53,6 +53,7 @@ if [ -f /tmp/wlaa_wifi.log ]; then
     cp /tmp/wlaa_wifi.log "$D/wlaa_wifi_tmp.log" 2>/dev/null
     tail -4 /tmp/wlaa_wifi.log
 fi
+if [ -f /mnt/app/eso/lib/mib2h_direct/libwlaa_direct.so ] && [ -f "$D/direct/log.sh" ]; then echo "--- direct way:"; sh "$D/direct/log.sh"; fi
 if [ -f /tmp/wlaa.log ]; then
     cp /tmp/wlaa.log "$D/wlaa_tmp.log" 2>/dev/null
     echo "--- USB half:"; tail -8 /tmp/wlaa.log

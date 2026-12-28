@@ -1,18 +1,18 @@
 # The settings page's jars this card may carry: sha256, kind/name. Built by mib2h-settings from each train's own
-# menu software; not in this repository. vw: 907dd72 (mib2h-settings issue 6). audi: ba718e7 (as in mib2h-cluster-map v1.2.24). audi-old: 7ba412e. porsche: fc17ace.
-9b3d27c7808215cc46887640f4eb6ba946c7261ac7b99866e62d62a08697ce16  vw/MibSettings-p3659.jar
-326a9f943b54b15b10a22f5ad3efb2b3267bb5d8ef79d9f32744c7efc752818d  vw/MibSettings-vwg11.jar
-2d00732ea05bce6ca3518ad518c6d9710beace6f6af05c92f9f62a4a6f03ffa5  vw/MibSettings.jar
-3368568167b5e5a74aeb3531c7b324c6a5680a84cf9e29f43e9505d674861402  audi/MibSettings-k0730.jar
-bb40773fd50cd13b0d2a11bba4b32e04d729d8449b87a87a09846613790d883a  audi/MibSettings-k2156.jar
-3368568167b5e5a74aeb3531c7b324c6a5680a84cf9e29f43e9505d674861402  audi/MibSettings-k3346.jar
-9af31805b0395650da2ac5d270a9b65fd22714f2a4588f9026980c14ea23362d  audi/MibSettings-m1074.jar
-9af31805b0395650da2ac5d270a9b65fd22714f2a4588f9026980c14ea23362d  audi/MibSettings-m1075.jar
-251ef18a9d668a8b1135e25efa4e21fdbb431b86eb7d50005e22879d8b1b8a19  audi/MibSettings-m2569.jar
-7564384791bc11a414e688e927900c7a1df35da5d08129535355392162691730  audi/MibSettings-m3331.jar
-7564384791bc11a414e688e927900c7a1df35da5d08129535355392162691730  audi/MibSettings-m5098.jar
-cc7ce97c5699d6184f15f975e79ddd7d9a8c7aea6068968bcfa44b66a139dd89  audi/MibSettings-p4203.jar
-3368568167b5e5a74aeb3531c7b324c6a5680a84cf9e29f43e9505d674861402  audi/MibSettings-p5088.jar
-cc7ce97c5699d6184f15f975e79ddd7d9a8c7aea6068968bcfa44b66a139dd89  audi/MibSettings-p5089.jar
+# menu software; not in this repository. vw and audi: f984773 (as in mib2h-cluster-map v1.2.25). audi-old: 7ba412e. porsche: fc17ace.
+07684624b27f980fe10a6f44f991bc81fa024cf85f6cdbb3cb44f9b2d166b1ae  vw/MibSettings-p3659.jar
+77a21c81cbf13710994b5f24e044d6009e0a4d622723f93e8e0937c3e3e75ebe  vw/MibSettings-vwg11.jar
+1e34297e2610dc31f182da36d27a4209f56a2d0161790d34995fa2fa7bff4c56  vw/MibSettings.jar
+b55618919393e4a66cebb9b9618e88dbf4a45fe17385374092ec210afcb185bf  audi/MibSettings-k0730.jar
+3b323df55ff17a28128bcdda03a9e5d6d14e2099850ed4d64534c0c8f8561a2d  audi/MibSettings-k2156.jar
+2cfc60763d0121eff0552298d609cbc01691688cba471ebc9a071803b86bcdd6  audi/MibSettings-k3346.jar
+ade4f732f368a39fbc5be525c02bf212ef3a23c9b52eabdbea9950ba4abaee7a  audi/MibSettings-m1074.jar
+ade4f732f368a39fbc5be525c02bf212ef3a23c9b52eabdbea9950ba4abaee7a  audi/MibSettings-m1075.jar
+ff0f25c545cdc1682939d221486ae169afb5def8fb67d74d1f4094efe73f9bf6  audi/MibSettings-m2569.jar
+8821979e82636db0407e9705100c592dec1cfb4773b2fb95bccd0e76db1638b7  audi/MibSettings-m3331.jar
+65b2e69adb964ee8328b62a2c83129de028374363d66f6514be834847d4f490f  audi/MibSettings-m5098.jar
+4b68d350f7bac38a288fb29b53f3380e79724df07688748459caa35fa0ea461b  audi/MibSettings-p4203.jar
+a5f165da8b4566d28289df7563284752935f7d3bd366342c1021c6153602fe0c  audi/MibSettings-p5088.jar
+4b68d350f7bac38a288fb29b53f3380e79724df07688748459caa35fa0ea461b  audi/MibSettings-p5089.jar
 bcbd6019b319490f45c0fa1a1f9d56326502a2b1aa087901b14b3965cb529399  audi-old/MibSettings.jar
 46918395d73fd5cdd0d973563caef8d0c7be0f8810e7316a6968a886354e8769  porsche/MibSettings-k5137.jar

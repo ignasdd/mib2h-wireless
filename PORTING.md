@@ -9,7 +9,7 @@ steps 2a and 2b work on the Golf (`MHI2_ER_VWG13_P4521`), the only car tested.
 |---|---|---|
 | Bluetooth service, hand-over of the hotspot details | `aabt_probe.c` | no; only the addresses in `btstacks.h` and `btstacks_auto.h` |
 | Virtual USB phone | `wlaa_usb.c`, `wlaa_ddk.h` | no; network name and port come as mount options |
-| Direct way: the unit's Android Auto reads the phone itself (test card for `P4521` in `direct/`, works in the Golf) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
+| Direct way: the unit's Android Auto reads the phone itself (on the wireless card for every train since 2026-12-28; works in the Golf, no other car yet) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
 | Facts of a train | `card/units/<train>.conf` | **yes**, one small file |
 | Install, start, stop, status, uninstall | `card/*.sh` | no; they read the unit's `.conf` |
 | The car's own Wi-Fi paused or off | `wlaa_wifi.c` | no; its network name is `STA_IF` in the `.conf` |
@@ -68,6 +68,8 @@ compares the size of `io-usb`, and the library compares the code at all six addr
   unit's own `io-pkt-v6-hc`.
 - **When the Bluetooth stack is ready:** once its own address is known (6 s after its start). Its lists are set up before
   that; registering earlier would crash it. The same signal serves Android Auto and CarPlay.
+  Checked by comparing the code (2026-12-28): the start-up routine that sets up both lists, and the place that stores the
+  address, are the same in all 49 `btstack` programs the card covers. Seen running only in the Golf.
 - Soon after the start the unit does not answer for the hotspot's current password; the stored one is there at 17 to 21 s.
 - The car's own Wi-Fi joining a network restarts the hotspot: the phone was gone for 10 to 20 s, 60 to 80 s after the start.
 - The phone wants the hotspot's password. The unit's file has only the 64-digit key (status -11 in 0.1 s).

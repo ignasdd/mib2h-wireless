@@ -8,9 +8,11 @@ case "$1" in
     aa)   F=aa_off;    NAME="Android Auto";    THERE=OFF; GONE=ON ;;
     cp)   F=cp_on;     NAME="CarPlay";         THERE=ON;  GONE=OFF ;;
     boot) F=autostart; NAME="Start by itself"; THERE=ON;  GONE=OFF ;;
-    *) echo "aa, cp or boot?"; exit 1 ;;
+    direct) F=../lib/mib2h_direct/on; NAME="Direct connection"; THERE=ON; GONE=OFF ;;     # read by wlaa_usb.c at each start of Android Auto
+    *) echo "aa, cp, boot or direct?"; exit 1 ;;
 esac
 if [ ! -f $A/unit.conf ]; then echo "Not installed: use Install first."; exit 1; fi
+if [ "$1" = direct ] && [ ! -f $A/../lib/mib2h_direct/libwlaa_direct.so ]; then echo "Not on this unit: it needs the cluster map. Install that, then Wireless again."; exit 1; fi
 IS=1
 if [ -f $A/$F ]; then NOW=$THERE; else NOW=$GONE; fi
 if [ "$NOW" = OFF ]; then IS=0; fi
@@ -35,6 +37,8 @@ if [ -f $A/page.sh ]; then sh $A/page.sh; fi
 if [ "$1" = boot ]; then
     rm -f /mnt/ota/aabt/boots 2>/dev/null
     echo "$NAME: $NOW, from the next restart."
+elif [ "$1" = direct ]; then
+    echo "$NAME: $NOW, from the next connection (OFF = virtual USB phone)."
 else
     echo "$NAME: $NOW. Restart the unit, then START."
     if [ $PART -eq 1 ] && [ "$NOW" = ON ] && [ ! -f $A/aa_off ]; then echo "Only one can run: switch Android Auto off too, before the restart."; fi

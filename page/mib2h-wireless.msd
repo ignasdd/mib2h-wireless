@@ -36,6 +36,14 @@ switch START_BY_ITSELF
     apply    reboot
     writer   "/mnt/app/eso/aabt/page_set.sh"
 
+switch DIRECT
+    label    "Android Auto: direct connection"
+    on       1
+    off      0
+    apply    connect
+    writer   "/mnt/app/eso/aabt/page_set.sh"
+    help     "Less work for the unit. Off: the virtual USB phone, as before. It needs the cluster map."
+
 group "Hotspot and Wi-Fi"
 
 switch HOTSPOT

@@ -26,7 +26,7 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 | | State |
 |---|---|
 | Wireless Android Auto, with the cluster map | **works in the Golf**: several long drives over the last days without a drop (the car's own Wi-Fi off) |
-| Android Auto reading the phone's Wi-Fi itself, without the virtual USB phone in between | **works in the Golf** (2026-12-28, parked and one drive), less work for the unit. Not on the wireless card: a separate test for `ER_VWG13_P4521`, see [direct](direct/README.txt) |
+| Android Auto reading the phone's Wi-Fi itself, without the virtual USB phone in between | **works in the Golf** (2026-12-28, parked and one drive), less work for the unit. The wireless card installs it on every train when the cluster map is there; elsewhere than the Golf **no car yet**. If one of its checks says no, or the handover is refused, Android Auto uses the virtual USB phone. Install the cluster map first: installing it again later switches the direct way off, until you install Wireless again |
 | Faster start | Golf, 2026-12-28: Android Auto 40 s after the unit starts (45 to 52 s before). The phone takes 4 to 12 s of that to join |
 | Hotspot switched on and its password found by itself | works in the Golf |
 | Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back |
@@ -37,14 +37,14 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 | 52 other trains | prepared from their firmware, no car yet |
 | VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. No car yet |
 | Settings page | on 48 of the 54 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
-| Wireless CarPlay: picture, sound, touch | built for 11 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay), **no car yet**. Tested only on a computer, with a made-up iPhone. In the Golf the unit's Apple chip answers |
+| Wireless CarPlay: picture, sound, touch | built for 11 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay). **Works in a VW `K4525`** (a tester's car) |
 | Wireless CarPlay on the other 43 trains | only the talk over Bluetooth: no picture |
 
 ## Which cars
 
 54 trains are on the card; the install refuses every other one. **Only the Golf has run it.** The others
-were compared with the Golf's firmware file by file (`tools/make_units.py`). Android Auto and CarPlay are
-switched off after installing, on every train, and testers switch one on by hand. A train is the firmware name without the last `_1` or `_2`.
+were compared with the Golf's firmware file by file (`tools/make_units.py`). After a first install Android
+Auto and "Start by itself" are on, on every train; CarPlay is off, because only one of the two can run. A train is the firmware name without the last `_1` or `_2`.
 
 | Make | Trains (`MHI2_...`) |
 |---|---|
@@ -67,12 +67,12 @@ Test cards are under [Releases](https://github.com/mib2h/mib2h-wireless/releases
    Put it in the car: the update starts by itself (`aabt/update_result.txt` ends with "AABT_OK").
    **Keep the card**: it holds the backup.
 2. **Restart the unit** (hold the volume knob).
-3. **Switch it on.** Settings page > Wireless > "Wireless Android Auto", or green menu > Wireless > WirelessSettings > "2. Android Auto: on / off".
-   Then restart the unit once more. Coming from an earlier test card? Your switches stay as they were.
+3. **Nothing to switch on.** Wireless Android Auto and "Start by itself" are on after a first install; both are on the settings page
+   (Wireless) and in the green menu (Wireless > WirelessSettings). Coming from an earlier test card? Your switches stay as they were.
 4. **Phone.** If it has known this car before, forget the car everywhere first: in Bluetooth, in Android Auto
    ("Previously connected cars") and the saved hotspot in Wi-Fi. Then pair it again. Without this the first connection
    is hard to get. Then: cable out, phone unlocked, Bluetooth and Wi-Fi on, "Wireless Android Auto" on in Android Auto's settings.
-5. **Start:** green menu > Wireless > "2. Start" (or "Start now" on the settings page). Wait up to a minute.
+5. **Start:** it starts by itself, up to a minute after the unit. If not: green menu > Wireless > "2. Start" (or "Start now" on the settings page).
 6. **The first time only:** open the App (phone) menu on the unit and pick "Android Auto wireless" by hand. The unit
    never starts a phone it doesn't know. You have 5 minutes.
 7. Afterwards: green menu > Wireless > "1. Status and log to card".
@@ -81,13 +81,13 @@ After every restart of the unit press Start again, unless you switched on "Start
 
 ## Testing CarPlay
 
-**It has never run in a car.** Test only while parked, and keep the card: it can undo everything.
+**It has run in one car, a VW `K4525`.** Test only while parked, and keep the card: it can undo everything.
 
 You need an iPhone, CarPlay that already works with a cable, and one of these trains: VW `P4521`, `K4525`, `P3659` (USA), `P0841`,
 `P1102` (China); Skoda `P4518`, `P4526`; SEAT `K4522`, `P4193`, `P4517`, `P4709`. No other wireless CarPlay may be installed.
 
 1. Do steps 1 and 2 above.
-2. Green menu > Wireless > WirelessSettings > "2. Android Auto" must be **off** (it is, unless you switched it on). Only one of the two can run for now.
+2. Green menu > Wireless > WirelessSettings > "2. Android Auto" must be **off**: it is on after a first install, and only one of the two can run for now.
 3. Same menu, "3. CarPlay (test)": **on**. This also adds CarPlay's part to the unit's menu software.
 4. Restart the unit (hold the volume knob).
 5. iPhone: unplug the cable. Settings > General > CarPlay: forget this car. Settings > Bluetooth: forget the car. Then pair it again.
@@ -138,8 +138,8 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 
 | Green menu row | After installing | Counts |
 |---|---|---|
-| 1. Start by itself | off | after a restart |
-| 2. Android Auto | **off** | after a restart |
+| 1. Start by itself | **on** | after a restart |
+| 2. Android Auto | **on** | after a restart |
 | 3. CarPlay (test) | off | after a restart |
 | 4. Car's own Wi-Fi: normal / paused / off | paused while a phone is connected | at once |
 | 5. Hotspot | as it was; Start switches it on | at once |
@@ -147,6 +147,7 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 | WirelessChannel: Automatic, 1 to 11 | as it was | at once |
 | 8. Hotspot width: 20 / 40 MHz | 40 MHz | at once |
 | 9. Everything here: off / on | on | after a restart |
+| 10. Android Auto: direct / virtual USB phone | direct, when the cluster map is there | at the next connection |
 
 - **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. If the unit did not run for 90 seconds after three such
   starts in a row, it starts nothing any more until you switch the row off and on. It does nothing while the unit is in update mode.

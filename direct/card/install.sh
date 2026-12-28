@@ -1,6 +1,6 @@
 #!/bin/sh
-# Wireless Android Auto, the direct way: install, for MHI2_ER_VWG13_P4521 only (first car test).
-#   by the card's software update, green menu > Direct > 3, or sh <card>/direct/install.sh
+# Wireless Android Auto, the direct way: install. Run by Wireless's own install.sh, by the update of the test card,
+# or by green menu > Direct > 3. For every unit Wireless is on: that install has compared the unit with its train.
 # Needs Wireless and the cluster map on the unit. Checks first, saves the start-up file, then:
 #   1. our library in a folder of its own  2. the new virtual phone  3. last, one path in the start-up file
 D=`dirname "$0"`
@@ -10,17 +10,7 @@ mount -uw "`dirname "$D"`" 2>/dev/null   # the card is read-only when the green 
 . "$D/common.sh"
 trap finish EXIT
 say "=== Direct install"
-TRAIN=
-for f in /net/rcc/dev/shmem/version.txt /dev/shmem/version.txt; do
-    if [ -f "$f" ]; then
-        TRAIN=`grep "Current train" "$f" | sed 's/Current train = //' | sed -e 's|["'"'"']||g' | sed 's/\r//'`
-        break
-    fi
-done
-case "$TRAIN" in
-    MHI2_ER_VWG13_P4521|MHI2_ER_VWG13_P4521_*) ;;
-    *) say "Not made for ${TRAIN:-this unit}. Nothing changed."; exit 1 ;;
-esac
+if [ ! -f /mnt/app/eso/aabt/unit.conf ]; then say "Wireless is not installed on this unit. Nothing changed."; exit 1; fi
 . "$D/SIZES"
 if [ "`size "$D/libwlaa_direct.so"`" != "$LIB_SIZE" ] || [ "`size "$D/devu-wlaa.so"`" != "$DRV_SIZE" ]; then say "The card is not complete. Copy it again. Nothing changed."; exit 1; fi
 if [ ! -f $DRV ]; then say "Wireless is not installed on this unit. Nothing changed."; exit 1; fi
@@ -64,7 +54,9 @@ if [ ! -f $P/devu-wlaa.before ] || [ "`size $DRV`" != "`size $P/devu-wlaa.ours`"
 fi
 if ! put "$D/devu-wlaa.so" $P/devu-wlaa.ours || ! put "$D/libwlaa_direct.so" $LIB || ! put "$D/devu-wlaa.so" $DRV; then say "NOT INSTALLED: a copy failed."; undo; exit 1; fi
 if [ $FIRST -eq 1 ]; then : > $P/on; fi
-sed "s|\"/fs/sda0/direct/|\"$D/|" "$D/GEM/direct.esd" > $ESD.new && mv $ESD.new $ESD || say "Green-menu screen not added."
+# Wireless's card has no screen of its own for this, only a row on its menu and on the settings page
+if [ -f "$D/GEM/direct.esd" ]; then sed "s|\"/fs/sda0/direct/|\"$D/|" "$D/GEM/direct.esd" > $ESD.new && mv $ESD.new $ESD || say "Green-menu screen not added."
+else rm -f $ESD; fi
 sync
 if ! listed; then
     ADD=`echo ":$LIB" | awk '{ print length($0) }'`

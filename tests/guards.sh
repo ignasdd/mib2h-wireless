@@ -28,7 +28,7 @@ for k in $(sed -n 's/^C \([A-Z_]*\) .*/\1/p' page/mib2h-wireless.idx); do
     N=$((N + 1))
     grep -q "^    $k:" card/page_set.sh || bad "the page's $k is not known to page_set.sh (rule 7)"
     case "$k" in
-        ANDROID_AUTO) M=aa_switch.sh ;; CARPLAY) M=cp_switch.sh ;; START_BY_ITSELF) M=boot_switch.sh ;;
+        ANDROID_AUTO) M=aa_switch.sh ;; CARPLAY) M=cp_switch.sh ;; START_BY_ITSELF) M=boot_switch.sh ;; DIRECT) M=direct_switch.sh ;;
         HOTSPOT) M=hotspot_switch.sh ;; HOTSPOT_CHANNEL) M=ch/11.sh ;; HOTSPOT_WIDTH) M=width_switch.sh ;; CAR_WIFI) M=wifi_next.sh ;;
         *) bad "$k: which green menu row sets it? List it here (rule 7)"; continue ;;
     esac
@@ -96,8 +96,9 @@ done
 # rule 14: the settings page goes in by its own installer, in the builds page/PINS names, and a page of another card stays
 [ "$(grep -cE '^[0-9a-f]{64}  (vw|audi|audi-old|porsche)/MibSettings[a-z0-9-]*\.jar$' page/PINS)" = "$(grep -vc '^#' page/PINS)" ] || bad "page/PINS (rule 14)"
 grep -q 'if \[ -d $P \] && \[ ! -f $MARK \]' card/settings_page.sh && grep -q 'page/PINS' build.sh || bad "the page's checks are gone (rule 14)"
-# rule 2: off after a first install, on every train
-grep -q '^if \[ $PUT -eq 1 \] && \[ $FIRST -eq 1 \]; then : > "$A/aa_off"' card/install.sh || bad "a first install must leave Android Auto off (rule 2)"
+# rule 2: Android Auto and start by itself on after a first install, CarPlay the other choice
+grep -q '^if \[ $PUT -eq 1 \] && \[ $FIRST -eq 1 \]; then : > "$A/autostart"' card/install.sh || bad "a first install switches start by itself on, a later one keeps the choice (rule 2)"
+grep -q '> "$A/\(aa_off\|cp_on\)"' card/install.sh && bad "a first install leaves Android Auto on and CarPlay off (rule 2)"
 
 python3 -I tests/exe_check_test.py || bad "the program check's own test"
 echo "guards: $FAILS failed"

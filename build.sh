@@ -44,6 +44,10 @@ mkdir -p "$OUT/aabt/GEM"
 cp -R card/. "$OUT/aabt/"; mv "$OUT/aabt/aabt.esd" "$OUT/aabt/GEM/aabt.esd"
 cp "$OUT/aabt/GEM/aabt.esd" scripts/lib_app_mount.sh build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt "$OUT/aabt/"
 cp page/mib2h-wireless.* "$OUT/aabt/"
+# The direct way: the scripts of its own test card, without that card's update part.
+X="$OUT/aabt/direct"; cp -R direct/card "$X"; rm -r "$X/final" "$X/GEM" "$X/switch.sh"
+cp build/aabt/libwlaa_direct.so build/aabt/devu-wlaa.so scripts/lib_app_mount.sh "$X/"
+printf 'LIB_SIZE=%d\nDRV_SIZE=%d\n' "$(wc -c < "$X/libwlaa_direct.so")" "$(wc -c < "$X/devu-wlaa.so")" > "$X/SIZES"
 cp scripts/lsd_jar.sh "$OUT/aabt/cp/"
 # CarPlay's receiver (menu/README.md): only when its folder is given. None of these files is in this repository.
 ZIP=aabt-step2b
@@ -92,7 +96,7 @@ cp iap2/LICENSE "$OUT/aabt/LICENSE-GPL3.txt"
 python3 make_metainfo.py "$OUT" "$(date +%y%m%d%H%M)"
 # every part in a container of its own, all at once; each one reports, then any failure stops the build
 PIDS=
-for part in main switches carplay "trains 1" "trains 2" "trains 3" "page 1" "page 2" "page 3"; do
+for part in main switches direct carplay "trains 1" "trains 2" "trains 3" "page 1" "page 2" "page 3"; do
     docker run --rm --init --platform linux/amd64 -v "$ROOT":/w:ro -v "${LSDS:-$ROOT/tests}":/lsds:ro mib-unit-sim:3 sh /w/card_test.sh $part & PIDS="$PIDS $!"
 done
 BAD=0; for p in $PIDS; do wait "$p" || BAD=1; done

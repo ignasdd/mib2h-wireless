@@ -70,6 +70,10 @@ script
     value   sys 1 0x0100 "/fs/sda0/aabt/all_switch.sh"
     label   "9. Everything here: off / on"
 
+script
+    value   sys 1 0x0100 "/fs/sda0/aabt/direct_switch.sh"
+    label   "10. Android Auto: direct / virtual USB phone"
+
 screen WirelessChannel WirelessSettings
 
 keyValue
