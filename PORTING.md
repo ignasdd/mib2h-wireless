@@ -9,7 +9,7 @@ steps 2a and 2b work on the Golf (`MHI2_ER_VWG13_P4521`), the only car tested.
 |---|---|---|
 | Bluetooth service, hand-over of the hotspot details | `aabt_probe.c` | no; only the addresses in `btstacks.h` and `btstacks_auto.h` |
 | Virtual USB phone | `wlaa_usb.c`, `wlaa_ddk.h` | no; network name and port come as mount options |
-| Direct way: the unit's Android Auto reads the phone itself (test card for `P4521` in `direct/`, works in the Golf) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
+| Direct way: the unit's Android Auto reads the phone itself (on the wireless card for every train since 2026-12-28; works in the Golf, no other car yet) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
 | Facts of a train | `card/units/<train>.conf` | **yes**, one small file |
 | Install, start, stop, status, uninstall | `card/*.sh` | no; they read the unit's `.conf` |
 | The car's own Wi-Fi paused or off | `wlaa_wifi.c` | no; its network name is `STA_IF` in the `.conf` |
@@ -44,7 +44,7 @@ compares the size of `io-usb`, and the library compares the code at all six addr
 | `io-usb` | 12 files, but 6 versions; the files differ in the load address the image builder writes | version 1537 (the Golf's code): 31 trains, 953: 18, 1257: 4 |
 | USB driver | build 881 of April 2015 runs in all 53, the Golf's. In 4 it is loaded from `/mnt/app/armle/lib/dll`; the older `devu-ehci-arc.so` (393, March 2014) in their boot image isn't started | it sits beside ours, and both talk to `io-usb`. So the records `wlaa_ddk.h` describes (done 4, status 8, bytes 0x34, callback 0x58) are the same |
 | hotspot | `start-ap.sh` is one file, `uap0` and `mlan0` everywhere | one hotspot only, on all |
-| firewall | TCP 49152 and UDP 49153-49162 are open on all 67; TCP 7500-7501 only on 10 of the 53 (VW, Skoda, SEAT) | `AP_PORT` is 7501 there, 49152 on the other 43 |
+| firewall | TCP 49152 and UDP 49153-49162 are open on all 67; TCP 7500-7501 only on 10 of the 53 (VW, Skoda, SEAT) | Android Auto's `AP_PORT` is 7501 there, 49152 on the other 43. CarPlay has its own five on every train: `card/cp/ports.sh` |
 
 - The factory rules are what counts: a unit with SSH added differs only by port 22 (Golf).
 - The 18 were read again on 2026-12-27, straight from their images and against the firmware index. **11 have Android Auto and CarPlay, 7 have neither.**
@@ -68,6 +68,8 @@ compares the size of `io-usb`, and the library compares the code at all six addr
   unit's own `io-pkt-v6-hc`.
 - **When the Bluetooth stack is ready:** once its own address is known (6 s after its start). Its lists are set up before
   that; registering earlier would crash it. The same signal serves Android Auto and CarPlay.
+  Checked by comparing the code (2026-12-28): the start-up routine that sets up both lists, and the place that stores the
+  address, are the same in all 49 `btstack` programs the card covers. Seen running only in the Golf.
 - Soon after the start the unit does not answer for the hotspot's current password; the stored one is there at 17 to 21 s.
 - The car's own Wi-Fi joining a network restarts the hotspot: the phone was gone for 10 to 20 s, 60 to 80 s after the start.
 - The phone wants the hotspot's password. The unit's file has only the 64-digit key (status -11 in 0.1 s).
@@ -160,14 +162,15 @@ Only for units whose own CarPlay is already active. Nothing here unlocks it.
   Golf's files. chrzanowy's `MU1367` profile has the very same `btstack` as the Golf, though it hasn't run in a car.
 - `card/cp/start.sh` starts the three programs and is tested in the simulator with stand-ins. **The programs aren't
   in this repo or on the card yet.** Without them the install leaves `cp/` out and CarPlay stays at step 1.
-- Ports, on the 10 trains that open 7500-7501: the hotspot's rules already let phones reach TCP 7500, 7501, 49152 and UDP 49153-49162, and only
-  those are used, without a firewall change. There is no fourth TCP port, so none for a picture in the cockpit. That the car's name search
-  (mDNS) gets through is still to be proven.
-- One or the other: Android Auto uses port 7501 too. CarPlay refuses to start while wireless Android Auto is loaded,
-  until the unit restarts. It also refuses while the cable's CarPlay runs or another wireless CarPlay is installed.
-- **The other 43 trains have one TCP port, 49152, and the receiver wants three** (control, events, picture). Next step: let it
-  take all three on one port. The iPhone gets the numbers from us and opens them in a fixed order; control starts with a
-  readable request. This is a change in `airplayd`. Until then `start.sh` refuses unless `AP_PORT` is 7501.
+- Ports: the same on every train, TCP 7510-7514 and UDP 49153-49162 (`PARTS.md`, "Ports"). `card/cp/ports.sh` opens the TCP ones in the car's
+  firewall files at the install; they count from the next restart and stay until the uninstall. A new train needs nothing here:
+  the script checks that each file has the one known place, and otherwise leaves all of them alone and CarPlay out.
+- **The map in the cockpit** (`cockpit/README.md`): the receiver takes the iPhone's second screen and hands it to the cluster map's player,
+  exactly as CarPlay over the cable does. Size, free area and view come from what the cluster map's installer wrote.
+- **The first phone wins** (`first_phone.h`, 2026-12-28, not yet car-tested): both want the unit's one screen and sound, so the library in
+  btstack, which makes both offers, lets one through at a time. Nothing in it depends on the train. CarPlay refuses while the cable's CarPlay runs or another wireless CarPlay is installed.
+- **Which trains:** the 18 VW, Skoda and SEAT ones with a menu part (`CP_MENU`: `eu`, `us` or `old`). The other 36, Audi and Porsche, have another
+  CarPlay class in their menu software and need a menu part of their own: the next step. Ports, receiver and the cockpit's map are the same there.
 - First test: picture only. No sound, no touch. A train needs `CP_WIDTH`, `CP_HEIGHT` and the same in mm in its `.conf`.
 - **Picture size** (2026-12-26): 17 VW, Skoda and SEAT trains have it, read from the menu software (`make_units.py`, `PICTURE`): what it
   hands to the factory CarPlay in `ASLHandler.sendStartService`. 1264x640 is 206 x 104 mm, 800x480 is 174 x 104 or 105 mm. The US

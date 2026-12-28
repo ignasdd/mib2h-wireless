@@ -95,6 +95,7 @@
 #endif
 #define STATE   WLAA_DIR "/wlaa.state"    /* one line for the Status in the menu */
 #define PHONE   WLAA_DIR "/wlaa.phone"    /* the time, while a phone is connected: wlaa_wifi reads it */
+#define CP_ACTIVE WLAA_DIR "/wcp.active" /* the Bluetooth half: when CarPlay last had a phone (first_phone.h) */
 #define SOCK_BUF (128 * 1024)     /* the most the unit gives (seen in the hook log) */
 #define SESSION_S 90
 #ifndef WLAA_COME_S
@@ -562,11 +563,11 @@ static int peer_ok(struct in_addr p)     /* on the hotspot, and not the unit its
 
 /* The Bluetooth side writes the time (seconds since start) at which it gave a
  * phone the hotspot's details. */
-static long session_time(void)       /* 0: none */
+static long stamp(const char *file)   /* 0: none */
 {
     char b[32];
     long t;
-    int n, fd = open(SESSION, O_RDONLY);
+    int n, fd = open(file, O_RDONLY);
     if (fd < 0) return 0;
     n = (int)read(fd, b, sizeof b - 1);
     close(fd);
@@ -577,8 +578,15 @@ static long session_time(void)       /* 0: none */
 }
 static int session_fresh(void)
 {
-    long t = session_time();
+    long t = stamp(SESSION);
     return t && (long)(now_ms() / 1000) - t <= SESSION_S;
+}
+
+/* CarPlay has the car, or an iPhone is on its way: an Android phone sent here before that comes too late. */
+static int carplay_busy(void)
+{
+    long t = stamp(CP_ACTIVE);
+    return t && (long)(now_ms() / 1000) - t <= 6;
 }
 
 static int open_listener(void)
@@ -619,6 +627,7 @@ static int accept_phone(int s)
         close(fd); return -1;
     }
     if (!session_fresh()) { lg("connection refused: no Bluetooth step just before it"); close(fd); return -1; }
+    if (carplay_busy()) { lg("connection refused: CarPlay has a phone"); close(fd); return -1; }
     fcntl(fd, F_SETFD, FD_CLOEXEC);
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) & ~O_NONBLOCK);
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
@@ -995,7 +1004,7 @@ static void *net_thread(void *arg)
             if (poll(&p, 1, 500) <= 0) {
                 /* A phone connects within a second or two of being sent here. In the Golf (2026-12-25)
                  * one joined the hotspot eleven times and never came: so open the port anew. */
-                sent = session_time();
+                sent = stamp(SESSION);
                 if (sent && sent != seen && (long)(now_ms() / 1000) - sent >= WLAA_COME_S) {
                     seen = sent;
                     if (++missed <= 5 || missed % 20 == 0) lg("the phone was sent here but did not come (%d): the port is opened anew", missed);

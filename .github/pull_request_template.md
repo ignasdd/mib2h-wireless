@@ -4,7 +4,7 @@
 
 **Checklist** ([rules](../blob/main/CONTRIBUTING.md)):
 - [ ] Checks and backup come before any write; uninstalling gives everything back (rule 1)
-- [ ] Off by default; a start that doesn't last stops the next ones (rule 2)
+- [ ] On after a first install, with a switch; a later install keeps the choice; a start that doesn't last stops the next ones (rule 2)
 - [ ] Other trains, or files of another size: nothing is changed (rule 3)
 - [ ] No fixed card path, no firewall change, no Wi-Fi command over its own connection (rules 5, 6)
 - [ ] `lsd.sh` is changed by `scripts/lsd_jar.sh` only, on known trains, and comes back byte for byte (rule 13)

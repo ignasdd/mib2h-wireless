@@ -101,10 +101,10 @@ hotspot
 if [ ! -f $A/aa_off ]; then
     if ! start_aa; then RC=1; fi
 fi
+wifi_helper              # before CarPlay, which may wait a minute for the car's Bluetooth
 if [ -f $A/cp_on ]; then
     if ! start_cp; then RC=1; fi
 fi
-wifi_helper
 echo "The car's own Wi-Fi: `cat /tmp/wlaa.wifi_mode 2>/dev/null`"
 if [ -f $A/page.sh ]; then sh $A/page.sh; fi
 if [ $RC -eq 0 ]; then echo "Running: phone unplugged and unlocked, Bluetooth and Wi-Fi on."; else echo "Not everything started: see Status in the green menu."; fi

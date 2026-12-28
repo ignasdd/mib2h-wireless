@@ -13,7 +13,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
 
 ## On the unit
 1. Check first, back up, then change. A failed install leaves the unit as it was; uninstalling gives everything back.
-2. Off by default, on every train: a first install leaves Android Auto, CarPlay and start by itself off. Only the settings page is on by default. Nothing starts by itself unless the owner switched it on, and a start that doesn't last stops the next ones.
+2. On after a first install, on every train: Android Auto, CarPlay (on trains with a picture), start by itself, the direct connection and the settings page; who installs this wants it (owner, 2026-12-28). Both wait and the first phone wins: only `first_phone.h` decides that. A later install keeps the choices made. Every feature has a switch, and a start that doesn't last stops the next ones.
 3. One file per train in `card/units/`, from its firmware. Without the firmware only with a size check before every use, and listed in the guard. Any other train, or a file of another size: change nothing.
 4. The unit's shell is pdksh 5.2.14: `tools/unit_shell_lint.py` and `tools/check_scripts.py` must pass. No
    `printf cmp diff find sort cut stat tr` there. `/tmp` is memory: no folders, no renames.
@@ -21,6 +21,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
    (measured). Stop scripts with a flag file; compiled programs are fine.
 5. Never a fixed card path in a script: the slot differs.
 6. Never `uaputl sys_cfg_scan_channels`. No Wi-Fi command over a connection that runs over that Wi-Fi.
+   The firewall is changed only by `card/cp/ports.sh`: one marked line per file, from install to uninstall, never in the running unit.
 7. Android Auto and CarPlay are equals: a setting works for both where both can do it. Every setting is on the
    settings page and in the green menu, with the docs in the same change.
 

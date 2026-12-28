@@ -35,11 +35,11 @@ folder()    # the page made for this train
     done
     return 1
 }
-# Backup copies an earlier "off" had to leave, because CarPlay's line was in lsd.sh then too.
+# Backup copies an earlier "off" had to leave, because CarPlay's line was in lsd.sh then too, or was when they were made.
 tidy()
 {
     if [ -d $P ] || [ ! -f $L/lsd.sh.before_MibSettings ]; then return 0; fi
-    if awk 'NR == FNR { a[FNR] = $0; n = FNR; next } { if (a[FNR] != $0) d = 1; m = FNR } END { if (d || m != n) exit 1 }' \
+    if awk 'NR == FNR { if ($0 !~ /jars\/WirelessCarPlay\.jar"$/) a[++n] = $0; next } { if (a[FNR] != $0) d = 1; m = FNR } END { if (d || m != n) exit 1 }' \
         $L/lsd.sh.before_MibSettings $L/lsd.sh && rw; then
         rm -f $L/lsd.sh.before_MibSettings $L/lsd.sh.mset_old; ro
     fi

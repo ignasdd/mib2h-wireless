@@ -14,7 +14,7 @@ cc -g -O1 -D_GNU_SOURCE -Wall -Wextra -Wno-pointer-to-int-cast -Iiap2 -DWLAA_DIR
 PK=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
 sed -n '/^who() /p; /^{   who; echo "model = MIB2H"; echo "manufacturer = mib2h-wireless"$/,/^} > \$R\/wlcpd.conf/p' card/cp/start.sh > "$O/conf.sh"
 ( R=$D; K=$D; ID=02:11:22:33:44:77; BT=00:11:22:33:44:66; SSID="My Car"; KEY=secret88; CH=6; AP_IF=uap0; . "$O/conf.sh" )
-grep -q '^start_port = 7500$' "$D/wlcpd.conf"
+grep -q '^start_port = 7510$' "$D/wlcpd.conf"
 sed -e 's/^start_ip = auto/start_ip = 192.168.1.1/' -e '/^start_ip_interface/d' "$D/wlcpd.conf" > "$D/w.conf"      # no uap0 here
 printf '%s\n' $PK > "$D/pk.hex"; : > $GATE
 "$O/src/wlcpd/app_host" -c "$D/w.conf" > "$O/daemon.out" 2>&1 & W=$!

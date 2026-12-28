@@ -52,6 +52,8 @@ open(T + "/wlaa.off", "w"); ok(until(lambda: c.state == "SCANNING"), "wireless s
 ok(until(lambda: c.state == "DISCONNECTED"), "wireless started: stopped"); p.send_signal(signal.SIGTERM); ok(p.wait(5) == 0 and c.state == "SCANNING", "ended: on again")
 p = start(); ok(until(lambda: c.state == "DISCONNECTED"), "third run"); p.kill(); p.wait(); beat.clear(); time.sleep(2.5)
 p = start(); ok(until(lambda: c.state == "SCANNING"), "killed: the next run puts it back"); p.terminate(); p.wait()
+c.state = "SCANNING"; p = start(); open(T + "/wlaa.off", "w").close(); f = open(T + "/wcp.active", "w"); f.write("%d\n" % time.clock_gettime(time.CLOCK_MONOTONIC)); f.close()
+ok(until(lambda: c.state == "DISCONNECTED"), "an iPhone is a phone too"); os.unlink(T + "/wcp.active"); ok(until(lambda: c.state == "SCANNING"), "the iPhone has left"); os.unlink(T + "/wlaa.off"); p.terminate(); p.wait()
 c.state = "COMPLETED"; mode("off"); p = start(); ok(until(lambda: c.state == "DISCONNECTED"), "off: also a connected client")
 mode("normal"); ok(until(lambda: c.state == "SCANNING"), "normal: on again"); c.cmds.clear(); beat.set(); time.sleep(1.5); ok(not c.cmds, "normal: a phone changes nothing")
 mode("paused"); ok(until(lambda: c.state == "DISCONNECTED"), "paused, chosen during a session"); mode("end"); ok(p.wait(5) == 0 and c.state == "SCANNING", "end: on again, and it ends"); mode("paused"); beat.clear()

@@ -6,6 +6,8 @@
 #define AABT_HOST_TEST 1
 #define READY_STEP 0
 #define WLAA_DIR "/tmp/aabt_test"
+#define CP_SESSION WLAA_DIR "/hmi_session"
+#define CABLE_IPHONE WLAA_DIR "/ipod0"
 static int fake_hotspot = 1;
 #define AP_CFG "/tmp/aabt_test_uaputl.cfg"
 #define AP_KEY "/tmp/aabt_test_password"
@@ -103,6 +105,30 @@ int main(void)
             snprintf(at, sizeof at, "%ld\n", (long)t.tv_sec - 20); put_file(ACTIVE, at);
             rf_callback(chan_mem, ev); assert(fake_send_calls == before + 1);
             unlink(ACTIVE);
+        }
+        {   /* the first phone wins (first_phone.h) */
+            uint8_t cv[64] = { 0 }; int before;
+#define HELD (access(CP_HOLD, F_OK) == 0)
+#define NEXT (next_turn = 0, turns())
+            aa_claim = cp_claim = cp_seen = 0; ev[0] = 2; tx_busy = 0;
+            put_file(CP_READY, "57342\n");
+            rf_callback(chan_mem, ev); assert(aa_claim && HELD);                 /* an Android phone gets the offer: CarPlay is told at once */
+            cv[0] = 2; cp_callback(cp_chan_mem, cv); assert(!cp_claim && cp_open);   /* the iPhone is heard, but has no claim */
+            n = (int)aa_claim; aa_claim = n - 20; tx_busy = 0; rf_callback(chan_mem, ev); assert(aa_claim == n - 20);  /* asking again: no longer turn */
+            aa_claim = secs() - CLAIM_S - 1; NEXT; assert(!HELD && cp_claim);    /* it never came: the waiting iPhone's turn */
+            c = fopen(CP_ACTIVE, "r"); assert(c && fscanf(c, "%d", &n) == 1 && n <= secs() && n >= secs() - 3); fclose(c);
+            before = fake_send_calls; tx_busy = 0; rf_callback(chan_mem, ev); assert(fake_send_calls == before && aa_waits);
+            cp_claim = 0; put_file(CP_SESSION, "v=1\nid=1\nstate=up\n"); NEXT; assert(fake_send_calls == before && cp_seen);   /* CarPlay runs */
+            put_file(CP_SESSION, "v=1\nhotspot=want\n"); cp_seen = secs() - 10; NEXT; assert(fake_send_calls == before);   /* gone for a moment */
+            cp_seen = secs() - KEEP_S - 1; NEXT; assert(fake_send_calls == before + 1 && !aa_waits && HELD);   /* left: the Android phone's turn */
+            {   char at[24]; aa_claim = 0; snprintf(at, sizeof at, "%ld\n", secs() - 11); put_file(PHONE_AA, at); NEXT; assert(HELD);   /* off the hotspot for 10 s */
+                put_file(OFF_AA, ""); NEXT; assert(!HELD); unlink(OFF_AA);                                     /* Stop */
+                snprintf(at, sizeof at, "%ld\n", secs() - 60); put_file(PHONE_AA, at); NEXT; assert(!HELD); }
+            put_file(CABLE_IPHONE, ""); NEXT; assert(HELD); unlink(CABLE_IPHONE);
+            cp_claim = secs(); put_file(CP_READY, "0\n"); tx_busy = 0; before = fake_send_calls;    /* CarPlay stopped: it blocks nobody */
+            rf_callback(chan_mem, ev); assert(fake_send_calls == before + 1);
+            ev[0] = 4; aa_waits = 1; rf_callback(chan_mem, ev); assert(!aa_waits); cv[0] = 4; cp_callback(cp_chan_mem, cv);
+            aa_claim = cp_claim = cp_seen = 0; unlink(CP_READY); NEXT; assert(!HELD);
         }
         put_file(STATUS, "x"); fake_hotspot = -1; tx_busy = 0; ev[0] = 2; rf_callback(chan_mem, ev); assert(SAYS("switched on in the unit's Wi-Fi menu?"));
     }

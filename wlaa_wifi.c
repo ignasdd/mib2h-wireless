@@ -47,6 +47,7 @@
 #define FIRST_S 90            /* nobody came: the car may look for its networks */
 #endif
 #define PHONE   WLAA_DIR "/wlaa.phone"
+#define CP_ACTIVE WLAA_DIR "/wcp.active"   /* CarPlay has a phone, or one is on its way (first_phone.h) */
 #define OFF     WLAA_DIR "/wlaa.off"
 #define PAUSED  WLAA_DIR "/wlaa.wifi_paused"   /* we stopped the client: survives a restart of this program */
 #define MODE    WLAA_DIR "/wlaa.wifi_mode"
@@ -130,13 +131,12 @@ static int client_state(const char *ifname)
     return C_BUSY;                                   /* searching, or on its way into a network */
 }
 
-static int phone_here(void)
+static int stamped(const char *file)
 {
     char b[32];
     long t, now = (long)(now_ms() / 1000);
     int n, fd;
-    if (access(OFF, F_OK) == 0) return 0;
-    fd = open(PHONE, O_RDONLY);
+    fd = open(file, O_RDONLY);
     if (fd < 0) return 0;
     n = (int)read(fd, b, sizeof b - 1);
     close(fd);
@@ -145,6 +145,8 @@ static int phone_here(void)
     t = strtol(b, NULL, 10);
     return t > 0 && t <= now && now - t <= HOLD_S;
 }
+/* A phone of either kind. */
+static int phone_here(void) { return (access(OFF, F_OK) != 0 && stamped(PHONE)) || stamped(CP_ACTIVE); }
 
 static char mode(void)            /* n, p, o or e */
 {

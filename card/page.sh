@@ -5,10 +5,11 @@
 A=/mnt/app/eso/aabt
 P=/tmp/wlaa.page
 if [ ! -f $A/unit.conf ]; then rm -f $P; exit 0; fi
-AA=1; CP=0; BOOT=0; WIFI=paused; HS=0; WIDTH=40
+AA=1; CP=0; BOOT=0; DIR=0; WIFI=paused; HS=0; WIDTH=40
 if [ -f $A/aa_off ]; then AA=0; fi
 if [ -f $A/cp_on ]; then CP=1; fi
 if [ -f $A/autostart ]; then BOOT=1; fi
+if [ -f $A/../lib/mib2h_direct/on ]; then DIR=1; fi
 if [ -f $A/wifi_mode ]; then WIFI=`cat $A/wifi_mode`; fi
 STATE=`$A/wlaa_hotspot state < /dev/null 2>/dev/null`
 if [ "$STATE" = on ]; then HS=1; fi
@@ -29,6 +30,7 @@ rm -f $P
     echo "ANDROID_AUTO=$AA"
     echo "CARPLAY=$CP"
     echo "START_BY_ITSELF=$BOOT"
+    echo "DIRECT=$DIR"
     echo "HOTSPOT=$HS"
     echo "HOTSPOT_CHANNEL=$CH"
     echo "HOTSPOT_WIDTH=$WIDTH"

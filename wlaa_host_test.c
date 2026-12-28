@@ -71,6 +71,10 @@ static void session(long age)
 {
     FILE *f = fopen(SESSION, "w"); fprintf(f, "%ld\n", (long)(now_ms() / 1000) - age); fclose(f);
 }
+static void mark(const char *file, long age)
+{
+    FILE *f = fopen(file, "w"); fprintf(f, "%ld\n", (long)(now_ms() / 1000) - age); fclose(f);
+}
 static int phone(void)
 {
     struct sockaddr_in a; int i, fd;
@@ -276,6 +280,9 @@ int main(void)
     session(3); nap(1500); assert(log_has("did not come (1)") && !log_has("did not come (2)") && !present());
     session(0); __sync_lock_test_and_set(&peer_good, 0); fd = phone(); assert(closed_by_car(fd) && !present()); close(fd);
     __sync_lock_test_and_set(&peer_good, 1);
+    /* CarPlay has a phone: refused; an old mark doesn't count (the next phone is taken) */
+    mark(CP_ACTIVE, 0); fd = phone(); assert(closed_by_car(fd) && !present() && log_has("CarPlay has a phone")); close(fd);
+    mark(CP_ACTIVE, 20);
     urb_new(&u); BULK->transfer(&hc, &u, ed_in, b, 10, W_LAST); assert(u.done && u.st == W_ST_ERROR);
     /* a phone arrives: the device appears and describes itself */
     keep_change = 1; fd = phone(); assert(wait_present(1, 2000)); keep_change = 0;

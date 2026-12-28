@@ -14,12 +14,13 @@ A=/mnt/app/eso/aabt
 E=/mnt/app/eso/hmi/engdefs/aabt.esd
 LOG="$D/install.log"
 say() { echo "$*"; echo "$*" >> "$LOG"; }
-NEW_FAC=0
+NEW_FAC=0; NEW_PORTS=0
 finish() { app_mount_finish; }
 # A failed first install takes its own files away again: the factory btstack was never moved.
 undo()
 {
     rm -f "$B.aabt-new"
+    if [ $NEW_PORTS -eq 1 ]; then sh "$D/cp/ports.sh" close; fi
     if [ "$NEW_FAC" -eq 1 ]; then rm -f "$FAC"; rm -rf "$A"; rm -f /mnt/app/eso/hmi/lsd/mibsettings/apps/mib2h-wireless.*; fi
     sync
 }
@@ -48,7 +49,7 @@ TESTED=no; CP_MENU=
 BAK="$D/backup/btstack.$TRAIN"      # one card may visit several cars
 for f in libaabt_probe.so devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh btstack_wrapper.sh aabt.esd lib_app_mount.sh \
     wlaa_stop.sh switch.sh wifi_mode.sh page.sh page_set.sh hotspot_switch.sh hotspot_radio.sh hotspot_new.sh hotspot_old.sh mib2h-wireless.msd mib2h-wireless.idx \
-    settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh; do
+    settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh cp/ports.sh; do
     if [ ! -f "$D/$f" ]; then say "Missing $D/$f. Nothing changed."; exit 1; fi
 done
 
@@ -97,6 +98,14 @@ if [ ! -f "$FAC" ]; then
     NEW_FAC=1
 fi
 chmod 755 "$FAC"
+# CarPlay's ports in the car's firewall, checked and backed up first. Without them there is no CarPlay part.
+if [ $PICTURE -eq 1 ]; then
+    if sh "$D/cp/ports.sh" open "$D/backup/firewall.$TRAIN" > /tmp/wcp.ports 2>&1; then
+        if ! grep already /tmp/wcp.ports > /dev/null; then NEW_PORTS=1; fi
+    else PICTURE=0; fi
+    say "`cat /tmp/wcp.ports`"
+    if [ $PICTURE -eq 0 ]; then say "So CarPlay is left out; Android Auto is installed."; fi
+fi
 # 2. Test files.
 mkdir -p "$A"
 put()    # <file on the card> <name on the unit>
@@ -115,7 +124,7 @@ done
 # CarPlay's picture (step 2): only when its programs are on this card, on trains they were made for.
 if [ $PUT -eq 1 ] && [ $PICTURE -eq 1 ]; then
     mkdir -p "$A/cp"
-    for f in airplayd wlcpd wlcp-bonjour start.sh menu.sh lsd_jar.sh; do
+    for f in airplayd wlcpd wlcp-bonjour start.sh menu.sh lsd_jar.sh ports.sh; do
         if [ $PUT -eq 1 ] && ! put "$D/cp/$f" cp/$f; then PUT=0; fi
     done
     if [ $PUT -eq 1 ] && ! put "$D/cp/menu/$CP_MENU.jar" cp/menu.jar; then PUT=0; fi
@@ -123,8 +132,10 @@ elif [ $PUT -eq 1 ] && [ -d "$A/cp" ]; then
     if sh "$D/cp/menu.sh" off && mount -uw "$APP_MOUNT" 2>/dev/null; then rm -rf "$A/cp"
     else say "CarPlay's menu part could not be taken away: uninstall, then install again."; fi
 fi
-# Everything starts switched off, on every train.
-if [ $PUT -eq 1 ] && [ $FIRST -eq 1 ]; then : > "$A/aa_off" || PUT=0; fi
+if [ $PICTURE -eq 0 ]; then sh "$D/cp/ports.sh" close; fi
+# A first install switches Android Auto, CarPlay (where it has a picture) and "Start by itself" on: who installs
+# this wants it (owner, 2026-12-28). The first phone wins. A later install keeps the choices made.
+if [ $PUT -eq 1 ] && [ $FIRST -eq 1 ]; then : > "$A/autostart" || PUT=0; fi
 if [ $PUT -eq 0 ]; then
     undo; say "Copying the test files failed. The Bluetooth program was not changed."; exit 1
 fi
@@ -137,21 +148,31 @@ cp "$D/btstack_wrapper.sh" "$B.aabt-new" && chmod 755 "$B.aabt-new" &&
     grep -q "aabt" "$B.aabt-new" && mv "$B.aabt-new" "$B" || {
     undo; say "Wrapper not installed: the factory btstack stays in place."; exit 1; }
 sync
-# The menu part again, when CarPlay was on already: it may be a newer one.
-if [ $PICTURE -eq 1 ] && [ -f "$A/cp_on" ]; then
+# CarPlay's menu part. On from a first install; and again when CarPlay was on already: it may be a newer one.
+if [ $PICTURE -eq 1 ] && [ $FIRST -eq 1 ]; then
+    if sh "$A/switch.sh" cp 1 > /tmp/wcp.first 2>&1; then say "CarPlay: on."; else say "CarPlay stays off: `sed -n 1p /tmp/wcp.first`"; fi
+    rm -f /tmp/wcp.first
+elif [ $PICTURE -eq 1 ] && [ -f "$A/cp_on" ]; then
     if ! sh "$A/cp/menu.sh" on; then say "CarPlay's menu part was not added: switch CarPlay off and on."; fi
 fi
 # 5. The settings page (on by default), then our section on it. Without it the green menu does the same.
 sh "$D/settings_page.sh" auto
 sh "$D/page_section.sh" | while read -r l; do say "$l"; done
 sh "$A/page.sh"
-if [ $PICTURE -eq 1 ]; then say "CarPlay's picture test is on this unit, switched off until you switch CarPlay on."; fi
-say "Installed. Restart the unit (hold the volume knob) before using Start in the menu."
+# 6. The direct way, on every train. It has its own checks and needs the cluster map; when one says no,
+# nothing is changed and Android Auto goes through the virtual USB phone.
+if [ -f "$D/direct/install.sh" ]; then
+    if sh "$D/direct/install.sh" > /tmp/wlaa.direct_out 2>&1; then say "Direct way: `if [ -f /mnt/app/eso/lib/mib2h_direct/on ]; then echo "installed and on"; else echo "installed, switched off"; fi`."
+    else say "Direct way: not installed, the virtual USB phone is used. `sed -n '$p' /tmp/wlaa.direct_out`"; fi
+    rm -f /tmp/wlaa.direct_out
+    sh "$A/page.sh"
+fi
+say "Installed. Restart the unit (hold the volume knob)."
 if [ "$TESTED" != yes ]; then
     say "NOT TESTED in a car with this firmware: it was only compared with the tested one."
 fi
 if [ -f "$A/aa_off" ] && [ ! -f "$A/cp_on" ]; then
-    say "Android Auto and CarPlay are off. Switch ONE on (settings page or green menu > Wireless), restart the unit, then Start."
+    say "Android Auto and CarPlay are off. Switch one or both on (settings page or green menu > Wireless), restart the unit, then Start."
 fi
 say "Then: settings page > Wireless, or green menu > Wireless."
 exit 0

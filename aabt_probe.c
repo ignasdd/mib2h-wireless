@@ -216,6 +216,8 @@ static int read_ready(void)
     return tcp_port != 0;
 }
 
+#include "first_phone.h"
+
 #define HOTSPOT_OFF "SWITCH ON THE HOTSPOT: in the unit's Wi-Fi menu, then try again\n"
 #define HOTSPOT_ASK "Bluetooth is connected, waiting for the phone to join the hotspot. Is it switched on in the unit's Wi-Fi menu?\n"
 
@@ -310,6 +312,23 @@ static void send_frame(void *chan, const uint8_t *buf, int n, const char *what)
     if (rc != 0 && rc != 2) tx_busy = 0;      /* 0 done, 2 pending: event 6 follows */
 }
 
+/* The offer to an Android phone on its open channel. */
+static void aa_offer(void *chan)
+{
+    uint8_t f[64];
+    int n;
+    aa_waits = 0;
+    if (!read_ready()) { lg("the USB half is not running: nothing sent"); return; }
+    if (session_running()) { lg("Android Auto is already running: no new offer"); return; }
+    if (cp_busy()) { lg("CarPlay has a phone: Android Auto waits"); aa_waits = 1; return; }
+    claim(&aa_claim); aa_was = 1;
+    if (cp_port()) hold(1);                 /* now, not at the next look */
+    if (hotspot_on() != 1) put_file(STATUS, HOTSPOT_ASK);
+    n = build_start_request(f);
+    lg_hex("WifiStartRequest", f, n);
+    send_frame(chan, f, n, "WifiStartRequest");
+}
+
 /* Runs in btstack's own thread, as every RFCOMM callback does. */
 static void rf_callback(void *chan, uint8_t *p)
 {
@@ -320,24 +339,17 @@ static void rf_callback(void *chan, uint8_t *p)
         rc = RF_ACCEPT(chan, 1);
         lg("phone opens the Android Auto channel: accept status %d", rc);
         break;
-    case 2: {
-        uint8_t f[64];
+    case 2:
         lg("channel open");
         tx_busy = 0;
-        if (!read_ready()) { lg("the USB half is not running: nothing sent"); break; }
-        if (session_running()) { lg("Android Auto is already running: no new offer"); break; }
-        if (hotspot_on() != 1) put_file(STATUS, HOTSPOT_ASK);
-        n = build_start_request(f);
-        lg_hex("WifiStartRequest", f, n);
-        send_frame(chan, f, n, "WifiStartRequest");
+        aa_offer(chan);
         break;
-    }
     case 3:
         lg("phone closes the channel");
         break;
     case 4:
         lg("channel closed");
-        tx_busy = 0;
+        tx_busy = 0; aa_waits = 0;
         break;
     case 5: {
         uint16_t len = *(uint16_t *)(p + 8);

@@ -50,20 +50,21 @@ for size, trains in {
         PICTURE["MHI2_" + name] = size
 
 
-# CarPlay's menu part (menu/): which build fits. Only for trains that open the three ports the picture needs; the
+# CarPlay's menu part (menu/): which build fits. The ports are ours on every train (card/cp/ports.sh); the
 # class it replaces and the 20 it relies on were compared in all 17 trains that have them (menu/README.md).
 MENU = {}
 for build, trains in {
     "eu": "CN_VW48X_P0841 CN_VW48X_P1102 ER_SEG11_K4522 ER_SEG11_P4193 ER_SEG11_P4517 ER_SEG11_P4709 ER_SKG13_P4518 "
           "ER_SKG13_P4526 ER_VWG13_P4521",
     "us": "US_VWG13_P3659",
+    "old": "CN_VW48X_P0627 ER_SEG11_P3302 ER_SKG11_K3333 ER_SKG11_K3343 ER_VWG11_K3332 ER_VWG11_K3342 ER_VWG11_P3301",
 }.items():
     for name in trains.split():
         MENU["MHI2_" + name] = build
 
 
 def menu(train, port, lsd):
-    if train not in MENU or port != 7501:
+    if train not in MENU:
         return ""
     assert lsd, "%s: size of lsd.jxe not found" % train
     return "CP_MENU=%s\nLSD_SIZE=%d\n" % (MENU[train], lsd)
