@@ -204,8 +204,9 @@ rm -f /tmp/sim_yield; echo state=listening > $R/receiver-state; sleep 1; [ -f $R
 new; st
 rm $R/receiver-state; sleep 1; [ ! -f $R/receiver-ready ] && ok || bad "receiver yields: no iPhone is called"
 echo state=listening > $R/receiver-state; sleep 1; [ -f $R/receiver-ready ] && ok || bad "receiver back"
-echo "a line" > $MP/hmi.log; mkdir -p $R/hmi; echo state=NONE > $R/hmi/state
+echo "a line" > $MP/hmi.log; echo "5 | btrc reconnect indicator: 2 devices=['Ann's phone' svc=0x10000, 'Bobphone' svc=0x2] validity=1" >> $MP/hmi.log; echo "6 | btrc disconnect info: 24:55:..:19 name='Cat phone' reason=2 (by the phone)" >> $MP/hmi.log; mkdir -p $R/hmi; echo state=NONE > $R/hmi/state
 sh $D/status.sh > /tmp/out 2>&1; grep -q 'menu part: running; it says: NONE' /tmp/out && [ -f $D/cp_menu_hmi.log ] && ok || { bad "status of the menu part"; cat /tmp/out; }
+! grep -rqE 'Ann|Bob|Cat' $D/cp_menu_hmi.log && grep -q "devices=\['-' svc=0x10000, '-' svc=0x2\] validity=1" $D/cp_menu_hmi.log && grep -q "name='-' reason=2" $D/cp_menu_hmi.log && grep -q '^a line' $D/cp_menu_hmi.log && ok || { bad "names of phones stay out of the copied log"; cat $D/cp_menu_hmi.log; }
 grep -q 'CarPlay picture test' /tmp/out && ! grep -rq secret88 $D/*.log && ok || bad "status without the password"
 sh $D/wlaa_stop.sh > /dev/null; sleep 1; [ ! -f $R/receiver-ready ] && [ "`cat /tmp/wcp.ready`" = 0 ] && ! ls $R/*.conf > /dev/null 2>&1 && grep -q 'CarPlay stopped' /tmp/wcp.status && ok || bad "stop"
 for n in airplayd wlcpd wlcp-bonjour; do kill -0 `cat $R/$n.run` 2>/dev/null && bad "$n still runs after stop" || ok; done
@@ -361,6 +362,8 @@ for k in "HOTSPOT_CHANNEL 12" "HOTSPOT_CHANNEL x" "HOTSPOT_CHANNEL -1" "HOTSPOT_
 [ "`cat /tmp/sim_ch`" = 5 ] && ok || bad "refused ones change nothing"
 [ `grep -c '^watch' /tmp/hs_calls` -le 1 ] && ok || bad "one watcher"
 sh $D/status.sh > /tmp/out 2>&1; grep -q 'chosen channel 5, width 20; running: 6 20' /tmp/out && ok || bad "status channel"
+mkdir -p /tmp/ifc; { echo '#!/bin/sh'; echo 'echo "uap0: flags=8843<UP> mtu 1500"; echo "	ssid \"MyCar chan 5\""; echo "	bssid 44:e4:ee:01:02:03 chan 6"; echo "	address: 44:e4:ee:01:02:03"; echo "	inet 10.173.189.1 netmask 0xffffff00"; echo "	inet6 fe80::46e4:eeff:fe01:203%uap0"'; } > /tmp/ifc/ifconfig; chmod 755 /tmp/ifc/ifconfig
+PATH=/tmp/ifc:$PATH sh $D/status.sh > /tmp/out 2>&1; grep -q 'chan 6' $D/network_tmp.log && grep -q 'inet 10.173' $D/network_tmp.log && ! grep -qiE 'MyCar|44:e4|46e4' $D/network_tmp.log && ok || { bad "the hotspot's name and address stay out of the log"; cat $D/network_tmp.log; }
 [ ! -f $A/aa_off ] && [ ! -f $A/cp_on ] && [ ! -f $A/autostart ] && ok || bad "page leaves the switches as set"
 for k in "CAR_WIFI 1" "HOTSPOT 2" "NAME x" "ANDROID_AUTO"; do sh $M $k > /dev/null 2>&1; [ $? -ne 0 ] && ok || bad "page refuses $k"; done
 { echo 'ap_config={'; echo ' SSID="My Car"'; echo '}'; } > /tmp/uaputl.cfg; echo secret88 > /tmp/wlaa.key; sh $A/page.sh; [ "`v HOTSPOT_NAME`" = "My Car" ] && [ "`v HOTSPOT_PASSWORD`" = secret88 ] && ok || bad "page shows the hotspot"
@@ -395,8 +398,13 @@ $B > /tmp/o1 2>&1; sleep 1; [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "seco
 mkdir -p /dev/ooc; echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && grep -q 'mode swdl' /tmp/wlaa.boot && ok || bad "boot in update mode"
 echo normal > /dev/ooc/startup; AABT_PROVEN=20
 boot; boot; boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "three short starts counted"
-boot; [ ! -f /tmp/mnt_args ] && grep -q 'three starts in a row' /tmp/wlaa.boot && ok || { bad "guard after three"; cat /tmp/wlaa.boot; }
+boot; [ ! -f /tmp/mnt_args ] && grep -q 'NOT STARTED this time' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 2 ] && ok || { bad "guard after three"; cat /tmp/wlaa.boot; }
+boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || { bad "the start after that tries again"; cat /tmp/wlaa.boot; }
+boot; [ ! -f /tmp/mnt_args ] && ok || bad "a unit that keeps crashing: every other start is left out"
 sleep 20     # the earlier rounds put the count back to 0, as a unit that keeps running does
+AABT_PROVEN=60; AABT_RUNS=0; export AABT_RUNS; echo 2 > /mnt/ota/aabt/boots; boot; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "counted before it runs"
+: > /tmp/wlaa.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "Android Auto runs: a good start, also on a short trip"
+echo 2 > /mnt/ota/aabt/boots; boot; mkdir -p /ramdisk/wlcp/hmi; echo state=up > /ramdisk/wlcp/hmi/session; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "CarPlay runs: a good start too"; rm -f /ramdisk/wlcp/hmi/session
 AABT_PROVEN=0; echo 3 > /mnt/ota/aabt/boots; sh $D/boot_switch.sh > /dev/null; sh $D/boot_switch.sh > /dev/null; boot; [ -f /tmp/mnt_args ] && ok || bad "off and on tries again"
 : > $A/off; boot; [ ! -f /tmp/mnt_args ] && ok || bad "boot with the test off"; rm -f $A/off
 rm -rf /mnt/ota/aabt; : > /mnt/ota/aabt; boot; [ ! -f /tmp/mnt_args ] && grep -q 'cannot keep count' /tmp/wlaa.boot && ok || bad "no count, no start"; rm -f /mnt/ota/aabt

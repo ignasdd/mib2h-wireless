@@ -4,6 +4,21 @@ D=`dirname "$0"`
 D=`cd "$D" && pwd`
 mount -uw "`dirname "$D"`" 2>/dev/null   # the card is read-only when the green menu starts this
 B=/mnt/app/eso/bin/apps/btstack
+# The names of phones stay out of the copy: devices=['NAME' svc=1, 'NAME' svc=2] and name='NAME' reason=
+no_names()
+{
+    awk -v q="'" '{
+        i = index($0, "devices=[")
+        if (i) {
+            n = split(substr($0, i + 9), p, q " svc="); o = substr($0, 1, i + 8)
+            for (k = 1; k < n; k++) o = o substr(p[k], 1, index(p[k], q)) "-" q " svc="
+            $0 = o p[n]
+        }
+        i = index($0, "name=" q)
+        if (i) { r = substr($0, i + 6); j = index(r, q " reason="); $0 = substr($0, 1, i + 5) "-" (j ? substr(r, j) : q) }
+        print
+    }'
+}
 echo "btstack: `wc -c < $B 2>/dev/null | sed 's/ //g'` bytes (the wrapper is small)"
 if [ -f $B.aabt-factory ]; then echo "test installed"; else echo "test not installed"; fi
 if [ -f /mnt/app/eso/aabt/off ]; then echo "switched OFF"; fi
@@ -29,7 +44,7 @@ if [ -f /tmp/wlaa_hotspot.log ]; then
 fi
 if [ -f $A/cp/menu.sh ]; then
     echo "CarPlay's menu part: `if sh $A/cp/menu.sh runs; then echo running; elif sh $A/cp/menu.sh loaded; then echo "added, restart the unit"; else echo "not added"; fi`; it says: `sed -n 's/^state=//p' /ramdisk/wlcp/hmi/state 2>/dev/null`"
-    for f in hmi.log hmi.log.1; do if [ -f /mnt/ota/aabt/menu/$f ]; then cp /mnt/ota/aabt/menu/$f "$D/cp_menu_$f" 2>/dev/null; fi; done
+    for f in hmi.log hmi.log.1; do if [ -f /mnt/ota/aabt/menu/$f ]; then no_names < /mnt/ota/aabt/menu/$f > "$D/cp_menu_$f" 2>/dev/null; fi; done
 fi
 if [ -d /ramdisk/wlcp ]; then            # CarPlay's picture; the settings are never copied
     echo "--- CarPlay picture test: `cat /tmp/wcp.status 2>/dev/null`"
@@ -60,7 +75,7 @@ if [ -f /tmp/wlaa.log ]; then
 fi
 {
     netstat -an 2>/dev/null | grep "[.:]${AP_PORT:-7501} "
-    ifconfig uap0 2>/dev/null | grep -v address
+    ifconfig uap0 2>/dev/null | sed -e 's/bssid .* chan/chan/' -e '/ssid/d' -e '/address/d' -e '/inet6/d'      # its name and hardware address stay out (rule 8)
     echo "addresses given to devices on the hotspot: `grep -c 'DHCPACK(uap0)' /tmp/dnsmasq.log 2>/dev/null`"
     /mnt/app/armle/sbin/pfctl -v -s rules 2>/dev/null | awk '/7500:7501/ || /7510:7514/ || /49152/ { n = 3 } n > 0 { print; n-- }'
 } > "$D/network_tmp.log" 2>&1

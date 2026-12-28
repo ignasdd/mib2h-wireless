@@ -39,7 +39,7 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 | VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. A tester's car has run both Android Auto and CarPlay |
 | Settings page | on 48 of the 54 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
 | Wireless CarPlay: picture, sound, touch | built for 18 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay). **Works in a VW `K4525`** (a tester's car, the version before the cockpit map) |
-| Wireless CarPlay: the map in the cockpit | built, with [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map). Tested on a computer with a made-up iPhone, **no car yet** |
+| Wireless CarPlay: the map in the cockpit | **works in a VW `K4525`** (tulio150, 2026-12-28), with [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map). Still open there: after using the iPhone with a cable the map stayed away and CarPlay then stopped connecting ([issue 7](https://github.com/mib2h/mib2h-wireless/issues/7)); no track info or map zoom yet |
 | Wireless CarPlay on the other 36 trains (Audi, Porsche) | only the talk over Bluetooth: their part of the unit's menu software is still to be made |
 
 ## Which cars
@@ -155,8 +155,9 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 | 9. Everything here: off / on | on | after a restart |
 | 10. Android Auto: direct / virtual USB phone | direct, when the cluster map is there | at the next connection |
 
-- **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. If the unit did not run for 90 seconds after three such
-  starts in a row, it starts nothing any more until you switch the row off and on. It does nothing while the unit is in update mode.
+- **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. A start counts as good when the unit has run for 90 seconds, or when
+  Android Auto or CarPlay has run for 10. After three starts in a row that were not (short trips, or a unit that restarts), it leaves one out
+  and tries again at the next; "Start now" works meanwhile. It does nothing while the unit is in update mode.
 - **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. The search goes on 30 seconds after the phone has left. The hotspot is never touched. If the car is already on a network when you choose paused, it stays on it. If you switch
   the car's Wi-Fi off yourself during a pause, it is switched on again afterwards.
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's
@@ -185,7 +186,7 @@ It is the car's own hotspot; the unit's Wi-Fi driver has room for exactly one.
 For Android Auto and CarPlay alike. Phones drop out for a few seconds at each change, and join again.
 
 - **Channel:** goes into the unit's own setting. Until you choose, nothing is changed (the unit uses 11). 1, 6 and 11 don't
-  overlap each other. Uninstalling puts the old one back.
+  overlap each other, so the settings page offers these and Automatic; the green menu has all of 1 to 11. Uninstalling puts the old one back.
 - **Width:** 40 MHz as the car has it, or 20 MHz: less interference, but it carries less at best. The unit has no setting for 20, so our
   program sets it again after each start, also without "Start by itself". "Everything here: off" stops that.
 - When the car's own Wi-Fi joins a network, the hotspot moves to that network's channel. Keep it paused or off to hold yours.

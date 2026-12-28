@@ -5,6 +5,10 @@ cd "$(dirname "$0")/.." || exit 1
 FAILS=0
 bad() { FAILS=$((FAILS + 1)); echo "FAIL: $*"; }
 
+# rule 8: what status.sh copies carries no phone or hotspot names
+grep -q "ifconfig uap0 .*-e '/ssid/d'" card/status.sh && grep -q 'no_names < /mnt/ota/aabt/menu' card/status.sh || bad "status.sh copies names (rule 8)"
+grep -rnE 'ifconfig +uap0' card direct/card | grep -v 'card/status.sh' | grep -v ':[0-9]*: *#' | grep -E '>|cat' && bad "a second place writes the hotspot's details (rule 8)"
+
 # rule 4: the unit's shell and its commands
 python3 tools/check_scripts.py card && python3 tools/check_scripts.py direct/card || bad "commands (rule 4)"
 python3 tools/unit_shell_lint.py card scripts direct/card || bad "unit shell (rule 4)"
