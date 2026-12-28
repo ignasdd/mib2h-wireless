@@ -40,9 +40,10 @@ def start(): return subprocess.Popen([exe, "mlan0"])
 n = 0
 def ok(v, w):
     global n; n += 1
-    if not v: print("FAIL:", w, c.state, c.cmds); print(open(T + "/wlaa_wifi.log").read(), flush=True); os._exit(1)
+    if not v: print("FAIL:", w, c.state, c.cmds); print(open(T + "/wlaa_wifi.log").read(), flush=True); subprocess.call(["pkill", "-9", "-f", "^" + T + "/w"]); os._exit(1)
 p = start(); time.sleep(1.5); ok(not c.cmds, "no phone: nothing sent")
 beat.set(); ok(until(lambda: c.state == "DISCONNECTED"), "phone: search stopped"); time.sleep(1.2); ok(c.cmds == ["DISCONNECT"], "stopped once")
+beat.clear(); time.sleep(.4); open(T + "/wlaa.phone", "w").close(); time.sleep(1.2); ok(c.cmds == ["DISCONNECT"], "marker empty for a moment: the phone is still here"); beat.set(); time.sleep(.4)
 c.state = "ASSOCIATING"; ok(until(lambda: c.state == "DISCONNECTED", 2), "switched on during a session: stopped again")
 beat.clear(); ok(until(lambda: c.state == "SCANNING"), "phone gone: on again"); ok(not os.path.exists(T + "/wlaa.wifi_paused"), "note gone")
 c.cmds.clear(); c.state = "DISCONNECTED"; beat.set(); time.sleep(1.5); beat.clear(); time.sleep(4); ok(not c.cmds and c.state == "DISCONNECTED", "switched off by the owner: left alone")

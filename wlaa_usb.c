@@ -635,11 +635,13 @@ static int accept_phone(int s)
     return fd;
 }
 
+/* Written over in place, always the same length: emptied first, a reader could find nothing in it and
+ * think the phone had left (frekbou, issue 11: the car's Wi-Fi came back on during a session). */
 static void write_time(const char *file)
 {
     char b[32];
-    int n = snprintf(b, sizeof b, "%ld\n", (long)(now_ms() / 1000));
-    int fd = open(file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int n = snprintf(b, sizeof b, "%10ld\n", (long)(now_ms() / 1000));
+    int fd = open(file, O_WRONLY | O_CREAT, 0644);
     if (fd < 0) return;
     if (write(fd, b, n) < 0) { /* the phone may then be offered a second connection */ }
     close(fd);

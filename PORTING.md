@@ -57,9 +57,9 @@ compares the size of `io-usb`, and the library compares the code at all six addr
   do run the older USB driver (393, March 2014: the same exported interface without 7 functions for power and test modes), beside an `io-usb` with other code. Missing: `/eso/bin/apps/pc`, which `wlaa_hotspot.c` uses to read and set the unit's stored
   values. They need another way to the hotspot's password.
 - MHI2Q: other hardware, not planned.
-- **Unknown until a car runs it:** whether something else on the unit already listens on 49152 (we listen on the hotspot's own
-  address, as on 7501 in the Golf), the hotspot setting's number (1062713629) and where the Apple chip is. The
+- **Unknown until a car runs it:** the hotspot setting's number (1062713629) and where the Apple chip is. The
   helpers read first and change nothing they don't recognise.
+- Port 49152 on `K3342`: the factory's `dev-upnp` listens there on every address. Ours, on the hotspot's own address, works beside it (frekbou, issue 11).
 
 ## Learned in the Golf
 

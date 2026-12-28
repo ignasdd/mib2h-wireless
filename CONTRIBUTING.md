@@ -17,6 +17,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
 3. One file per train in `card/units/`, from its firmware. Without the firmware only with a size check before every use, and listed in the guard. Any other train, or a file of another size: change nothing.
 4. The unit's shell is pdksh 5.2.14: `tools/unit_shell_lint.py` and `tools/check_scripts.py` must pass. No
    `printf cmp diff find sort cut stat tr` there. `/tmp` is memory: no folders, no renames.
+   A marker others read (`wlaa.phone`, `wcp.active`) is written over in place at a fixed length, never emptied first: an empty one reads as "no phone".
    Never `kill` a shell script that has no `trap ... TERM`: this shell passes the signal to everything that started it
    (measured). Stop scripts with a flag file; compiled programs are fine.
 5. Never a fixed card path in a script: the slot differs.

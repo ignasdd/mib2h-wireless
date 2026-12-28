@@ -174,7 +174,7 @@ static void turns(void)
     if (aa_was && !aa && cp_open) { claim(&cp_claim); lg("CarPlay: Android Auto's phone has left, the iPhone's turn"); }
     aa_was = aa;
     hold(aa || access(CABLE_IPHONE, F_OK) == 0);
-    if (!aa && cp_busy()) { snprintf(t, sizeof t, "%ld\n", secs() - 1); put_file(CP_ACTIVE, t); }
+    if (!aa && cp_busy()) { snprintf(t, sizeof t, "%10ld\n", secs() - 1); put_time(CP_ACTIVE, t); }
     else if (aa_waits && !aa) { lg("CarPlay's phone has left, the Android phone's turn"); aa_offer(chan_mem); }
 }
 
