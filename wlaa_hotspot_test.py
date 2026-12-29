@@ -33,7 +33,12 @@ sys_cfg_channel)
     fi
     [ -f {t}/odd ] && {{ echo "what?"; exit 0; }}
     read c m < {t}/radio
-    case $m in 1|3|5) echo "Mode    = ACS"; [ $c = 0 ] && c=6 ;; *) echo "Mode    = Manual" ;; esac
+    case $m in
+    1|3|5)  # automatic: the unit picks a channel; "pick": 11, where the second half can only lie below
+        if [ -f {t}/forgets ]; then echo "Mode    = Manual"; else echo "Mode    = ACS"; fi
+        if [ $c = 0 ]; then c=6; if [ -f {t}/pick ]; then c=11; if [ $m = 3 ]; then m=5; fi; fi; fi ;;
+    *) echo "Mode    = Manual" ;;
+    esac
     echo "Channel = $c"
     case $m in 0|1) echo "no secondary channel" ;; 2|3) echo "secondary channel is above primary channel" ;; *) echo "secondary channel is below primary channel" ;; esac ;;
 esac
@@ -129,6 +134,18 @@ want = [(None, 20, "11 0"), (0, 20, "0 1"), (0, None, "0 3"), (6, None, "6 2"), 
 for c, w, r in want:
     state(11, 4); choose(c, w); ok(hs("radio").returncode == 0 and is_() == r and sets() == ["bss_stop", "sys_cfg_channel " + r, "bss_start"] and (t / "bss").read_text() == "started\n", f"channel {c} width {w}")
     (t / "uaps").write_text(""); ok(hs("radio").returncode == 0 and sets() == [], "right already: left alone")
+# automatic and the unit picks 11: only the width can be compared, not the side of the second half (issue 13)
+(t / "pick").touch()
+for w, r in ((None, "0 3"), (20, "0 1")):
+    state(11, 4); choose(0, w); ok(hs("radio").returncode == 0 and is_() == r and sets().count("bss_stop") == 1, f"automatic picks 11, width {w}: taken")
+    (t / "uaps").write_text(""); ok(hs("radio").returncode == 0 and sets() == [], f"automatic picks 11, width {w}: left alone")
+state(0, 3); choose(0, 20); ok(hs("radio").returncode == 0 and is_() == "0 1", "automatic, another width: set")
+state(11, 5); choose(11); ok(hs("radio").returncode == 0 and is_() == "11 4", "11 chosen, 11 picked by the unit: set")
+# a tool that says "Manual" once the channel is picked: our own setting and the unit's file count
+(t / "forgets").touch()
+state(11, 4); choose(0); ok(hs("radio").returncode == 0 and is_() == "0 3" and sets().count("bss_stop") == 1, "no word of automatic: taken")
+state(0, 3); (t / "cfg").write_text((t / "cfg").read_text().replace("Channel=11,4", "Channel=0,3")); ok(hs("radio").returncode == 0 and sets() == [], "no word of automatic, the unit's file has it: left alone")
+(t / "forgets").unlink(); (t / "pick").unlink()
 state(6, 0); choose(6); ok(hs("radio", "40").returncode == 0 and is_() == "6 2", "back to 40")
 state(11, 0); choose(); ok(hs("radio", "40").returncode == 0 and is_() == "11 4", "back to 40, the unit's channel")
 choose(1, 20)
