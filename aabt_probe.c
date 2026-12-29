@@ -411,15 +411,21 @@ static int address_known(const volatile uint8_t *a)
 /* Registering before btstack has set up its lists would crash it. The lists of
  * RFCOMM and SDP are set up in one go when it starts (P4521: 0x1d5fa8, in the
  * same record); its own address comes later, from the Bluetooth chip. So: known
- * address = ready, for Android Auto and CarPlay alike. Never later than the 30 s
- * that ran in the car until now. Returns the seconds waited. */
+ * address = ready, for Android Auto and CarPlay alike. In cars that took 6 s (all
+ * five logs). It waits as long as it takes: "30 s at most, then go on" crashed
+ * btstack in 2 of 4 starts of an emulated K3342, which is several times slower.
+ * No address after READY_MAX: the chip is dead, so nothing is registered (-1).
+ * A btstack whose place for the address we don't know: 30 s, as at the very start.
+ * Returns the seconds waited. */
 #ifndef READY_STEP
 #define READY_STEP 2
 #endif
+#define READY_MAX 300
 static int wait_for_stack(const volatile uint8_t *a)
 {
     int s = 0;
-    while (s < 28 && !(a && address_known(a))) { sleep(READY_STEP); s += 2; }
+    while (s < (a ? READY_MAX : 28) && !(a && address_known(a))) { sleep(READY_STEP); s += 2; }
+    if (a && !address_known(a)) return -1;
     sleep(READY_STEP);                               /* what btstack itself registers goes first */
     return s + 2;
 }
@@ -432,9 +438,10 @@ static void *setup_thread(void *arg)
     uint32_t *rec = rec_mem;
     int i, rc = -1;
     (void)arg;
-    lg("waiting for the Bluetooth stack, 30 s at most");
+    lg("waiting for the Bluetooth stack");
     i = wait_for_stack(own_address());
-    lg("Bluetooth stack: %s after %d s", i < 30 ? "ready" : "not seen ready, going on", i);
+    if (i < 0) { lg("giving up: the Bluetooth chip has no address after %d s", READY_MAX); return NULL; }
+    lg("Bluetooth stack: %s after %d s", own_address() ? "ready" : "no sign to wait for, going on", i);
     find_card();
     lg("aabt_probe step 2b (%s %s); card log %s", __DATE__, __TIME__, card_log[0] ? card_log : "none");
     lg("waiting for the USB half (green menu > Wireless > Start)");

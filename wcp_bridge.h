@@ -187,7 +187,7 @@ static void *cp_thread(void *arg)
     (void)arg;
     own = own_address();
     if (!own) { lg("CarPlay: not prepared for this btstack"); return NULL; }
-    wait_for_stack(own);
+    if (wait_for_stack(own) < 0) { lg("CarPlay: giving up, the Bluetooth chip has no address"); return NULL; }
     while (!cp_port()) sleep(2);
     for (i = 0; i < 30 && !cp_store_address(own); i++) sleep(2);
     if (i == 30) { lg("CarPlay: the car's Bluetooth address is not known, giving up"); return NULL; }

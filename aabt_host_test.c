@@ -53,7 +53,7 @@ int main(void)
     (void)setup_thread; (void)cp_thread;
     {
         static const uint8_t none[6], ff[6] = { 255, 255, 255, 255, 255, 255 }, car[6] = { 1, 2, 3, 4, 5, 6 };
-        assert(wait_for_stack(car) == 2 && wait_for_stack(none) == 30 && wait_for_stack(ff) == 30 && wait_for_stack(NULL) == 30);
+        assert(wait_for_stack(car) == 2 && wait_for_stack(none) == -1 && wait_for_stack(ff) == -1 && wait_for_stack(NULL) == 30);
     }
     remove("/tmp/aabt.log");
     assert(n == (int)sizeof want && memcmp(f, want, n) == 0);
