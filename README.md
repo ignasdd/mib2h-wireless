@@ -4,7 +4,7 @@
 > - Wireless Android Auto has run in **three cars**, all VW: `P4521` (a Golf), `K4525` and `K3342`. Wireless CarPlay has run in one of them, the `K4525`. Everything else was only checked on a computer.
 > - It changes the unit's Bluetooth start, and by default adds a settings page to its menu software. If the menu software doesn't come up afterwards,
 >   the unit's own menus can't undo it. **Have working SSH access to the unit before you install.** Without SSH, wait for a release that has been in more cars.
->   A [safety net](#if-the-menu-does-not-come-up) for this is built in, but it has only been tried on an emulated unit, not in a car.
+>   A [safety net](#if-the-menu-does-not-come-up) for this is built in, but it has only been tried on four emulated units, not in a car.
 > - Everything can be undone with the same card. **Keep the card**, it holds the backup.
 > - Test while parked. You do this at your own risk.
 
@@ -226,7 +226,7 @@ What keeps it safe:
 The card adds parts to the unit's menu software. If the menu doesn't come up with them, the next start leaves them out and the menu is back:
 
 1. The screen stays black, or on the logo. **Wait two minutes.**
-2. Hold the power button until the unit restarts (about 10 seconds). Left alone, it restarts by itself after a few minutes.
+2. Hold the power button until the unit restarts (about 10 seconds). Left alone, it restarts by itself after five to six minutes.
 3. The menu comes up as the factory made it, and Bluetooth runs the factory program.
 4. Green menu > Wireless > "Status" says why. Row 7, "After a safety stop: parts on again", switches the parts on again; "5. Uninstall" removes them.
 
@@ -234,9 +234,9 @@ The card adds parts to the unit's menu software. If the menu doesn't come up wit
 - A unit that restarts itself soon after it came up gets the same help: at once when the net saw the menu end, otherwise after the third time. A short drive is no fault, the net sees that the car switches the unit off.
 - It leaves out **every** added part, also those of mib2h-cluster-map and other projects, because it can't tell which one is at fault.
 - While the unit shows its update screen, added parts are always left out.
-- The install puts it into the unit's `lsd.sh` before anything else. Where it doesn't fit, nothing is added to the menu. It fits the start scripts of all 53 firmwares we could check.
+- The install puts it into the unit's `lsd.sh` before anything else. Where it doesn't fit, nothing is added to the menu. It fits the start scripts of all 56 firmwares we could check.
 - **It does not catch** a menu that comes up but misbehaves, or a fault that only shows once a phone is connected.
-- **State:** checked with those 53 start scripts and on an emulated `K3342`. Not in a car yet.
+- **State:** checked with those 56 start scripts, and on emulated units with the firmware of four cars: `K3342`, Audi A3 `P5089`, Golf `P4521` and A6/A7 `K3663`. On each we broke a part in three ways (the menu never starts, ends later, or hangs), then made three good starts and uninstalled. Not in a car yet.
 
 ## Reading the log
 
