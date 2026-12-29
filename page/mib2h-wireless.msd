@@ -36,6 +36,18 @@ switch START_BY_ITSELF
     apply    reboot
     writer   "/mnt/app/eso/aabt/page_set.sh"
 
+info LAST_START
+    label    "Last start by itself"
+    help     "Left out: use Start now. The next start of the unit tries again."
+
+switch SKIP_SHORT
+    label    "Skip one after 3 short starts"
+    on       1
+    off      0
+    apply    reboot
+    writer   "/mnt/app/eso/aabt/page_set.sh"
+    help     "Keeps a unit usable that restarts again and again. Off: it always starts by itself, even then."
+
 switch DIRECT
     label    "Android Auto: direct connection"
     on       1

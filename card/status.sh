@@ -26,7 +26,7 @@ A=/mnt/app/eso/aabt
 if [ -f $A/unit.conf ]; then
     . $A/unit.conf
     echo "train: $TRAIN, run in a car before: ${TESTED:-no}"
-    echo "Android Auto: `if [ -f $A/aa_off ]; then echo off; else echo on; fi`, CarPlay: `if [ -f $A/cp_on ]; then echo on; else echo off; fi`, start by itself: `if [ -f $A/autostart ]; then echo on; else echo off; fi`"
+    echo "Android Auto: `if [ -f $A/aa_off ]; then echo off; else echo on; fi`, CarPlay: `if [ -f $A/cp_on ]; then echo on; else echo off; fi`, start by itself: `if [ -f $A/autostart ]; then echo on; else echo off; fi`, skip one after 3 short starts: `if [ -f $A/skip_off ]; then echo off; else echo on; fi`"
 fi
 if [ -f /mnt/app/eso/mib2h/safety_net.sh ]; then
     sh /mnt/app/eso/mib2h/safety_net.sh state

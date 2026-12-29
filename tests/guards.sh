@@ -40,7 +40,7 @@ for k in $(sed -n 's/^C \([A-Z_]*\) .*/\1/p' page/mib2h-wireless.idx); do
     N=$((N + 1))
     grep -q "^    $k:" card/page_set.sh || bad "the page's $k is not known to page_set.sh (rule 7)"
     case "$k" in
-        ANDROID_AUTO) M=aa_switch.sh ;; CARPLAY) M=cp_switch.sh ;; START_BY_ITSELF) M=boot_switch.sh ;; DIRECT) M=direct_switch.sh ;;
+        ANDROID_AUTO) M=aa_switch.sh ;; CARPLAY) M=cp_switch.sh ;; START_BY_ITSELF) M=boot_switch.sh ;; SKIP_SHORT) M=skip_switch.sh ;; DIRECT) M=direct_switch.sh ;;
         HOTSPOT) M=hotspot_switch.sh ;; HOTSPOT_CHANNEL) M=ch/11.sh ;; HOTSPOT_WIDTH) M=width_switch.sh ;; CAR_WIFI) M=wifi_next.sh ;;
         *) bad "$k: which green menu row sets it? List it here (rule 7)"; continue ;;
     esac

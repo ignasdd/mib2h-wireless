@@ -8,6 +8,9 @@ C CARPLAY reboot 1 0
 W CARPLAY /mnt/app/eso/aabt/page_set.sh
 C START_BY_ITSELF reboot 1 0
 W START_BY_ITSELF /mnt/app/eso/aabt/page_set.sh
+I LAST_START
+C SKIP_SHORT reboot 1 0
+W SKIP_SHORT /mnt/app/eso/aabt/page_set.sh
 C DIRECT connect 1 0
 W DIRECT /mnt/app/eso/aabt/page_set.sh
 C HOTSPOT live 1 0

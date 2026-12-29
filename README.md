@@ -85,7 +85,7 @@ Test cards are under [Releases](https://github.com/mib2h/mib2h-wireless/releases
 4. **Phone.** If it has known this car before, forget the car everywhere first: in Bluetooth, in Android Auto
    ("Previously connected cars") and the saved hotspot in Wi-Fi. Then pair it again. Without this the first connection
    is hard to get. The phone's own mobile hotspot must be off, also in its routines. Then: cable out, phone unlocked, Bluetooth and Wi-Fi on, "Wireless Android Auto" on in Android Auto's settings.
-5. **Start:** it starts by itself, up to a minute after the unit. If not: green menu > Wireless > "2. Start" (or "Start now" on the settings page).
+5. **Start:** it starts by itself, up to a minute after the unit. If not: green menu > Wireless > "2. Start" (or "Start now" on the settings page). The settings page says why under "Last start by itself"; no card needed for that.
 6. **The first time only:** open the App (phone) menu on the unit **before the phone connects**, and pick "Android Auto wireless" by hand as soon as it
    appears: a phone may give up after 10 seconds. The unit never starts a phone it doesn't know. After three failed tries, restart the unit.
 7. Afterwards: green menu > Wireless > "1. Status and log to card".
@@ -165,10 +165,11 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 | 8. Hotspot width: 20 / 40 MHz | 40 MHz | at once |
 | 9. Everything here: off / on | on | after a restart |
 | 10. Android Auto: direct / virtual USB phone | direct, when the cluster map is there | at the next connection |
+| 11. Skip one after 3 short starts | on | after a restart |
 
 - **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. A start counts as good when no phone has come 10 seconds after it (a plug-in hybrid
   that charges wakes the unit with nobody in the car), when Android Auto or CarPlay has run for 10 seconds, or the unit for 90. After three
-  starts in a row that were not (a unit that restarts), it leaves one out and tries again at the next; "Start now" works meanwhile. It does nothing while the unit is in update mode.
+  starts in a row that were not (a unit that restarts), it leaves one out and tries again at the next; "Start now" works meanwhile. The settings page then says "left out after 3 short starts". Row 11 switches this stop off: then it always starts, also in a unit that restarts again and again. It does nothing while the unit is in update mode.
 - **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. The search goes on 30 seconds after the phone has left. The hotspot is never touched. If the car is already on a network when you choose paused, it stays on it. If you switch
   the car's Wi-Fi off yourself during a pause, it is switched on again afterwards.
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's

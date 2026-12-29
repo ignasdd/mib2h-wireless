@@ -5,10 +5,11 @@
 A=/mnt/app/eso/aabt
 P=/tmp/wlaa.page
 if [ ! -f $A/unit.conf ]; then rm -f $P; exit 0; fi
-AA=1; CP=0; BOOT=0; DIR=0; WIFI=paused; HS=0; WIDTH=40
+AA=1; CP=0; BOOT=0; SKIP=1; DIR=0; WIFI=paused; HS=0; WIDTH=40
 if [ -f $A/aa_off ]; then AA=0; fi
 if [ -f $A/cp_on ]; then CP=1; fi
 if [ -f $A/autostart ]; then BOOT=1; fi
+if [ -f $A/skip_off ]; then SKIP=0; fi
 if [ -f $A/../lib/mib2h_direct/on ]; then DIR=1; fi
 if [ -f $A/wifi_mode ]; then WIFI=`cat $A/wifi_mode`; fi
 STATE=`$A/wlaa_hotspot state < /dev/null 2>/dev/null`
@@ -24,12 +25,26 @@ else
     if [ -z "$KEY" ]; then KEY="known after Start"; fi
 fi
 if [ $CP -eq 1 ] && [ -f $A/cp/menu.sh ]; then sh $A/cp/menu.sh log; fi
+# "Start by itself": how it went when the unit came on, from boot.sh's log, in a few words
+if [ $BOOT -eq 0 ]; then
+    LAST="switched off"
+else
+    case "`sed -n 1p /tmp/wlaa.boot 2>/dev/null`" in
+        "") LAST="not yet" ;;
+        "waiting for"*) LAST="waiting for the unit" ;;
+        "started by itself"*) LAST="done"; if grep -q '^Not everything started' /tmp/wlaa.boot; then LAST="only partly"; fi ;;
+        "NOT STARTED this time"*) LAST="left out after 3 short starts" ;;
+        *) LAST=`sed -n '1s/^not started/left out/p' /tmp/wlaa.boot` ;;
+    esac
+fi
 umask 077
 rm -f $P
 {
     echo "ANDROID_AUTO=$AA"
     echo "CARPLAY=$CP"
     echo "START_BY_ITSELF=$BOOT"
+    echo "LAST_START=$LAST"
+    echo "SKIP_SHORT=$SKIP"
     echo "DIRECT=$DIR"
     echo "HOTSPOT=$HS"
     echo "HOTSPOT_CHANNEL=$CH"

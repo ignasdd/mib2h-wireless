@@ -407,11 +407,11 @@ if [ "$1" = switches ]; then
 A=/mnt/app/eso/aabt; NOPIC=1; NOPAGE=1; unit; echo 11 > /tmp/sim_ch; helper; sh $D/install.sh > /dev/null 2>&1
 # the shared settings page: our section, through its own setter
 P=/tmp/wlaa.page; M=$A/page_set.sh; v() { sed -n "s/^$1=//p" $P; }
-[ "`v ANDROID_AUTO``v CARPLAY``v START_BY_ITSELF``v CAR_WIFI`" = 101paused ] && ls -l $P | grep -q '^-rw------- ' && ok || { bad "page values after install"; cat $P; }
+[ "`v ANDROID_AUTO``v CARPLAY``v START_BY_ITSELF``v SKIP_SHORT``v CAR_WIFI`" = 1011paused ] && ls -l $P | grep -q '^-rw------- ' && ok || { bad "page values after install"; cat $P; }
 [ ! -d /mnt/app/eso/hmi/lsd/mibsettings ] && ok || bad "no page on the unit: no folder made"
 mkdir -p /mnt/app/eso/hmi/lsd/mibsettings/apps; sh $D/install.sh > /tmp/out 2>&1; grep -q 'section Wireless added' /tmp/out && $T/cmp -s $D/mib2h-wireless.idx /mnt/app/eso/hmi/lsd/mibsettings/apps/mib2h-wireless.idx && [ -f /mnt/app/eso/hmi/lsd/mibsettings/apps/mib2h-wireless.msd ] && ok || bad "page section"
 for f in `sed -n 's/^[AW] [^ ]* //p' $D/mib2h-wireless.idx`; do [ -f $f ] && ok || bad "page names $f"; done
-for k in "ANDROID_AUTO 0" "ANDROID_AUTO 0" "ANDROID_AUTO 1" "CARPLAY 1" "CARPLAY 0" "START_BY_ITSELF 1" "START_BY_ITSELF 0" "HOTSPOT 1" "HOTSPOT 0" "HOTSPOT 1" "CAR_WIFI off" "CAR_WIFI normal" "CAR_WIFI paused"; do
+for k in "ANDROID_AUTO 0" "ANDROID_AUTO 0" "ANDROID_AUTO 1" "CARPLAY 1" "CARPLAY 0" "START_BY_ITSELF 1" "START_BY_ITSELF 0" "SKIP_SHORT 0" "SKIP_SHORT 1" "HOTSPOT 1" "HOTSPOT 0" "HOTSPOT 1" "CAR_WIFI off" "CAR_WIFI normal" "CAR_WIFI paused"; do
     set -- $k; sh $M $1 $2 > /tmp/out 2>&1; [ $? -eq 0 ] && [ "`v $1`" = $2 ] && ok || { bad "page sets $k"; cat /tmp/out; }; done
 # hotspot channel and width
 [ "`v HOTSPOT_CHANNEL`:`v HOTSPOT_WIDTH`" = 11:40 ] && [ ! -f $A/hotspot_channel ] && ok || bad "page shows the unit's own channel"
@@ -425,7 +425,7 @@ sh $D/width_switch.sh > /tmp/out 2>&1; [ "`v HOTSPOT_WIDTH`" = 40 ] && [ ! -f $A
 sh $D/width_switch.sh > /tmp/out 2>&1; [ "`cat $A/hotspot_width`" = 20 ] && ok || bad "width turned over"
 : > /tmp/sim_noradio; sh $M HOTSPOT_WIDTH 20 > /tmp/out 2>&1; [ $? -ne 0 ] && grep -q 'restart the unit' /tmp/out && ok || bad "width not taken now"; rm -f /tmp/sim_noradio
 echo 0 > /tmp/sim_hs; : > /tmp/hs_calls; sh $M HOTSPOT_CHANNEL 5 > /tmp/out 2>&1; [ $? -eq 0 ] && grep -q 'when the hotspot is on' /tmp/out && ! grep -q '^radio' /tmp/hs_calls && ok || bad "channel with the hotspot off"; echo 1 > /tmp/sim_hs
-for k in "HOTSPOT_CHANNEL 12" "HOTSPOT_CHANNEL x" "HOTSPOT_CHANNEL -1" "HOTSPOT_CHANNEL" "HOTSPOT_WIDTH 80" "HOTSPOT_WIDTH"; do sh $M $k > /dev/null 2>&1; [ $? -ne 0 ] && ok || bad "page refuses $k"; done
+for k in "SKIP_SHORT 2" "HOTSPOT_CHANNEL 12" "HOTSPOT_CHANNEL x" "HOTSPOT_CHANNEL -1" "HOTSPOT_CHANNEL" "HOTSPOT_WIDTH 80" "HOTSPOT_WIDTH"; do sh $M $k > /dev/null 2>&1; [ $? -ne 0 ] && ok || bad "page refuses $k"; done
 [ "`cat /tmp/sim_ch`" = 5 ] && ok || bad "refused ones change nothing"
 [ `grep -c '^watch' /tmp/hs_calls` -le 1 ] && ok || bad "one watcher"
 sh $D/status.sh > /tmp/out 2>&1; grep -q 'chosen channel 5, width 20; running: 6 20' /tmp/out && ok || bad "status channel"
@@ -460,12 +460,16 @@ boot; [ ! -f /tmp/mnt_args ] && [ ! -f /tmp/wlaa.boot ] && ok || bad "boot: noth
 mv /tmp/keep/hotspot_* $A/
 sh $D/boot_switch.sh > /tmp/out 2>&1; grep -q 'Start by itself: ON' /tmp/out && ok || bad "start by itself on"
 boot; [ -f /tmp/mnt_args ] && grep -q '^started by itself' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || { bad "boot start"; cat /tmp/wlaa.boot; }
+last() { sed -n 's/^LAST_START=//p' /tmp/wlaa.page; }
+[ "`last`" = done ] && ok || bad "the page says that it started by itself: `last`"
 [ `grep -c '^radio' /tmp/hs_calls` -eq 1 ] && [ `grep -c '^find' /tmp/hs_calls` -eq 1 ] && ok || { bad "boot start: password first, channel looked at once"; cat /tmp/hs_calls; }
 $B > /tmp/o1 2>&1; sleep 1; [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "second btstack start in a boot starts nothing"
 mkdir -p /dev/ooc; echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && grep -q 'mode swdl' /tmp/wlaa.boot && ok || bad "boot in update mode"
+[ "`last`" = "left out: the unit is in mode swdl" ] && ok || bad "the page says that the unit was updating: `last`"
 echo normal > /dev/ooc/startup; AABT_PROVEN=20; AABT_QUIET=99; export AABT_QUIET
 boot; boot; boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "three short starts counted"
 boot; [ ! -f /tmp/mnt_args ] && grep -q 'NOT STARTED this time' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 2 ] && ok || { bad "guard after three"; cat /tmp/wlaa.boot; }
+[ "`last`" = "left out after 3 short starts" ] && ok || bad "the page says why it was left out: `last`"
 boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || { bad "the start after that tries again"; cat /tmp/wlaa.boot; }
 boot; [ ! -f /tmp/mnt_args ] && ok || bad "a unit that keeps crashing: every other start is left out"
 sleep 20     # the earlier rounds put the count back to 0, as a unit that keeps running does
@@ -479,6 +483,16 @@ sleep 5; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "parked: a wake withou
 : > /tmp/wlaa.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "a phone came and Android Auto runs"; rm -f /tmp/wlaa.phone /tmp/wlaa.active
 echo 2 > /mnt/ota/aabt/boots; boot; : > /tmp/wcp.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "an iPhone came: still counted"; rm -f /tmp/wcp.active; sleep 5
 AABT_QUIET=99; AABT_PROVEN=0; echo 3 > /mnt/ota/aabt/boots; sh $D/boot_switch.sh > /dev/null; sh $D/boot_switch.sh > /dev/null; boot; [ -f /tmp/mnt_args ] && ok || bad "off and on tries again"
+# the stop switched off (issue 12): none is left out, with or without a count; in update mode still nothing starts
+AABT_PROVEN=20; echo 3 > /mnt/ota/aabt/boots; sh $D/skip_switch.sh > /tmp/out 2>&1; [ $? -eq 0 ] && grep -q '^Skip one after 3 short starts: OFF' /tmp/out && [ -f $A/skip_off ] && grep -q '^SKIP_SHORT=0' /tmp/wlaa.page && ok || { bad "the stop switched off"; cat /tmp/out; }
+W=0; for i in 1 2 3 4 5; do boot; if [ -f /tmp/mnt_args ] && grep -q '^started by itself' /tmp/wlaa.boot; then W=$((W+1)); fi; done; [ $W = 5 ] && ok || bad "stop off: five short starts, none left out ($W)"
+sh $D/status.sh > /tmp/out 2>&1; grep -q 'skip one after 3 short starts: off' /tmp/out && ok || bad "status says that the stop is off"
+echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && ok || bad "stop off: still nothing in update mode"; echo normal > /dev/ooc/startup
+rm -rf /mnt/ota/aabt; : > /mnt/ota/aabt; boot; [ -f /tmp/mnt_args ] && ok || bad "stop off: no count needed"; rm -f /mnt/ota/aabt
+sleep 20     # the rounds above end
+sh $D/skip_switch.sh > /tmp/out 2>&1; grep -q '^Skip one after 3 short starts: ON' /tmp/out && [ ! -f $A/skip_off ] && ok || bad "the stop back on"
+boot; boot; boot; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && boot && [ ! -f /tmp/mnt_args ] && ok || bad "stop back on: counts from the beginning, then leaves one out"
+sleep 20; rm -f /mnt/ota/aabt/boots; AABT_PROVEN=0
 : > $A/off; boot; [ ! -f /tmp/mnt_args ] && ok || bad "boot with the test off"; rm -f $A/off
 rm -rf /mnt/ota/aabt; : > /mnt/ota/aabt; boot; [ ! -f /tmp/mnt_args ] && grep -q 'cannot keep count' /tmp/wlaa.boot && ok || bad "no count, no start"; rm -f /mnt/ota/aabt
 boot; [ -f /mnt/ota/aabt/boots ] && ok || bad "count folder"
