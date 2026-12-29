@@ -30,6 +30,9 @@ SKIP_FILES = {"unit_probe.sh"}
 # "head -1" / "tail -20": the old count form, not in the help but confirmed on
 # the car by the probe (head_1, tail_1).
 COUNT_FORM = {"head", "tail"}
+# Not in the help either. "sh -n" only reads a script: tried in the unit's own shell (the firmware K3342 in
+# an emulated unit, 2026-12-29), it finds a broken one and runs nothing.
+PROVEN = {("sh", "n")}
 
 
 def unit_options():
@@ -87,6 +90,8 @@ def main(argv):
                     if tool in COUNT_FORM and re.fullmatch(r"-[0-9]+", word):
                         continue
                     for letter in word[1:]:
+                        if (tool, letter) in PROVEN:
+                            continue
                         lacking = [u for u, have in opts[tool].items() if letter not in have]
                         if lacking:
                             print("%s:%d: %s -%s is not in the help of %s's %s" %
