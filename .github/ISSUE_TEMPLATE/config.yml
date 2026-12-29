@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 'Question, idea or cluster map'
+    url: https://github.com/mib2h/mib2h-cluster-map/issues/new/choose
+    about: 'Questions and ideas for all three projects are collected in the cluster map repository.'
