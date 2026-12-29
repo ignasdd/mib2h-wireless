@@ -2,11 +2,13 @@
 # Wireless test: START by itself after a restart. Run by btstack_wrapper.sh, once
 # per boot, only when "Start by itself" was switched on in the menu, or a hotspot
 # channel or width was chosen (then only the hotspot is set, nothing is started).
-# Guard: the count in /mnt/ota/aabt/boots goes up before each start and back to 0
-# when the unit has run for 90 s afterwards, or Android Auto or CarPlay has run for
-# 10 s. After three starts in a row that did not last, one is left out and the next
-# one tries again: a short trip looks the same as a crash (issue 12), and a unit
-# that does crash comes up normally every other time, so that it can be switched off.
+# Guard: the count in /mnt/ota/aabt/boots goes up before each start. It goes back to 0
+# when the unit still runs 10 s after the start and no phone has come: a plug-in hybrid
+# wakes the unit while it charges, with nobody in the car, and that is no crash (issue 12).
+# When a phone comes, the count is put back until Android Auto or CarPlay has run for
+# 10 s, or the unit for 90 s. After three starts in a row that did not last, one is left
+# out and the next one tries again: a unit that does crash comes up normally every other
+# time, so that it can be switched off.
 exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-      # nothing of the launcher's stays open
 PATH=$PATH:/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/usr/bin
 export PATH
@@ -56,10 +58,15 @@ if [ $RADIO -eq 1 ] && [ -f $A/wlaa_hotspot ] && [ ! -f /tmp/wlaa.hotspot_watch 
     $A/wlaa_hotspot watch < /dev/null > /dev/null 2>&1 &      # again whenever the unit starts its hotspot anew
 fi
 if [ $AUTO -eq 1 ]; then sh $A/wlaa_start.sh >> $L 2>&1; fi
-t=0
+t=0; C=$N
 while [ $t -lt ${AABT_PROVEN:-90} ]; do
     sleep 5; t=$((t+5))
     if [ -f /tmp/wlaa.active ] || grep -q '^state=' /ramdisk/wlcp/hmi/session 2>/dev/null; then sleep ${AABT_RUNS:-10}; break; fi
+    if [ -f /tmp/wlaa.phone ] || [ -f /tmp/wcp.active ]; then
+        if [ $C -eq 0 ]; then C=$N; echo $C > $G/boots; sync; fi
+    elif [ $C -ne 0 ] && [ $t -ge ${AABT_QUIET:-10} ]; then
+        C=0; echo 0 > $G/boots; sync
+    fi
 done
 echo 0 > $G/boots
 exit 0

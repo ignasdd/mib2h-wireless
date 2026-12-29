@@ -258,7 +258,7 @@ for f in /w/card/units/*.conf; do
     sh $D/uninstall.sh > /tmp/out 2>&1; [ $? -eq 0 ] && $T/cmp -s $L/lsd.sh /tmp/lsd0 && snap > /tmp/now && rm -f /tmp/s2 && grep -v 'engdefs/aabt.esd' /tmp/s0 > /tmp/s2; $T/cmp -s /tmp/s2 /tmp/now && ok || { bad "$t: uninstall gives everything back"; cat /tmp/out; $T/diff /tmp/s2 /tmp/now; }
 done
 M=`awk '!/^#/ && NF { print toupper($1) }' /w/dist/aabt-step2b/aabt/settings/*/TRAINS > /tmp/pt; for f in /w/card/units/*.conf; do t=\`sed -n 's/^TRAIN=//p' $f\`; grep -c "^$t\$" /tmp/pt; done | grep -vc '^0'`
-[ $M -ge 48 ] && ok || bad "only $M trains have a page"
+[ $M -ge 49 ] && ok || bad "only $M trains have a page"
 if [ "${2:-1}" = 1 ]; then
 # the choices, on the Golf
 SIZE=; NOPIC=1; TRAIN_NOW=MHI2_ER_VWG13_P4521_2; fresh() { unit; helper; cp $L/lsd.sh /tmp/lsd0; grep -v 'engdefs/aabt.esd' /tmp/s0 > /tmp/s2; }
@@ -305,17 +305,21 @@ N=0
 for f in $C/*.conf; do
     N=$((N+1)); if [ -n "$2" ] && [ $((N % 3 + 1)) -ne "$2" ]; then continue; fi
     t=`val TRAIN $f`; SIZE=`val BTSTACK_SIZE $f`
-    if [ "`val TESTED $f`" = yes ]; then [ "$t" = MHI2_ER_VWG13_P4521 ] && ok || bad "$t says it ran in a car"; continue; fi
+    case "`val TESTED $f` $t" in
+        "yes MHI2_ER_VWG13_P4521"|"yes MHI2_ER_VWG13_K4525"|"yes MHI2_ER_VWG11_K3342") SAYS=0 ;;
+        yes*) bad "$t says it ran in a car"; continue ;;
+        *) SAYS=1 ;;
+    esac
     TRAIN_NOW=`echo $t | sed 's/_AU\([0-9]*\)X_/_AU\1x_/; s/_VW\([0-9]*\)X_/_VW\1x_/'`_1
     unit; Z=`val LSD_SIZE $f`; if [ -n "$Z" ]; then lsdsize $Z; fi; sh $D/install.sh > /tmp/out 2>&1
-    [ $? -eq 0 ] && $T/cmp -s $f $A/unit.conf && [ ! -f $A/aa_off ] && [ -f $A/autostart ] && [ -f $D/backup/btstack.$t ] && grep -q "NOT TESTED" /tmp/out && ok || { bad "$TRAIN_NOW installs, Android Auto on"; cat /tmp/out; }
+    [ $? -eq 0 ] && $T/cmp -s $f $A/unit.conf && [ ! -f $A/aa_off ] && [ -f $A/autostart ] && [ -f $D/backup/btstack.$t ] && [ `grep -c "NOT TESTED" /tmp/out` -eq $SAYS ] && [ ! -f $D/unit_check.txt ] && ok || { bad "$TRAIN_NOW installs, Android Auto on"; cat /tmp/out; }
     if [ -d $D/cp/menu ]; then P="`val CP_MENU $f`"; case "$P" in eu|us) PORT=7501 ;; *) PORT=49152 ;; esac; [ "`val AP_PORT $f`" = $PORT ] && ok || bad "$t: Android Auto's port"
         N1=`grep -l '# mib2h-wireless$' /mnt/system/etc/pf*.conf | wc -l`; [ -n "$P" ] && N2=4 || N2=0; [ $N1 -eq $N2 ] && ok || bad "$t: $N1 firewall files have our line, not $N2"
         if [ -n "$P" ]; then $T/cmp -s $D/cp/menu/$P.jar $A/cp/menu.jar && ok || bad "$t: its menu part"; [ -f $A/cp_on ] && grep -q WirelessCarPlay /mnt/app/eso/hmi/lsd/lsd.sh && ok || { bad "$t: CarPlay on"; cat /tmp/out; }
         else [ ! -d $A/cp ] && [ ! -f $A/cp_on ] && ok || bad "$t: no picture there"; fi; fi
     sh $D/uninstall.sh > /tmp/out 2>&1; is /tmp/s0 && ok || bad "$t: uninstall gives back the unit"; $T/cmp -s $B $D/backup/btstack.$t && [ ! -d $A ] && [ ! -f $B.aabt-factory ] && ok || { bad "$TRAIN_NOW uninstalls"; cat /tmp/out; }
 done
-[ $N -ge 54 ] && ok || bad "only $N trains on the card"
+[ $N -ge 55 ] && ok || bad "only $N trains on the card"
 if [ "${2:-1}" = 1 ]; then
 # an Audi A3 in full: switched on by hand, listens on the port its firewall opens
 TRAIN_NOW=MHI2_ER_AU37x_P5089_1; SIZE=1846756; unit; helper; sh $D/install.sh > /dev/null 2>&1
@@ -332,7 +336,49 @@ rm -f $B.aabt-factory; sh $D/uninstall.sh > /tmp/out 2>&1; [ `wc -c < $B` -eq 18
 refused() { unit; snap > /tmp/s2; sh $D/install.sh > /tmp/out 2>&1; [ $? -ne 0 ] && is /tmp/s2 && ok || { bad "$1"; cat /tmp/out; }; }
 TRAIN_NOW=MHI2_ER_VWG11_K2158_1; SIZE=1762919; refused "a train that is not on the card"
 TRAIN_NOW=MHI2_ER_AU37x_P50891_1; SIZE=1846756; refused "a longer number is another train"
-TRAIN_NOW=MHI2_ER_AU37x_P5089_1; SIZE=1846757; refused "another build of a known train"
+TRAIN_NOW=MHI2_ER_AU37x_P5089_1; SIZE=1846757; refused "another build of a known train"; [ ! -f $D/unit_check.txt ] && ok || bad "a train we know is never asked for"
+# a train nobody here has the firmware of (unit_conf.sh). The check is an ARM program: it can't run here, then stand-ins that answer
+TRAIN_NOW=MHI2_ER_SEG11_P4708_1; SIZE=1846500; Y=/tmp/unit_yes; X=MHI2_ER_SEG11_P4708
+{ echo "# Checked on the unit itself (wlaa_unit): the same programs as the test."; sed -n '/^TRAIN=/,/^STA_IF=/p' $C/MHI2_ER_VWG13_P4521.conf | sed "s/MHI2_ER_VWG13_P4521/$X/; s/=1846503/=1846500/; s/^TESTED=.*/TESTED=no/"; } > $Y
+says() { { echo '#!/bin/sh'; echo 'echo "$0 $*" >> /tmp/unit_asked'; cat; } > $D/wlaa_unit; chmod 755 $D/wlaa_unit; rm -f /tmp/unit_asked; }
+refused "the check does not run"; grep -q "did not run on this unit" /tmp/out && grep -q "Not supported yet: $TRAIN_NOW" /tmp/out && [ ! -f $D/units/$X.conf ] && ok || { bad "says why"; cat /tmp/out; }
+unit; echo "echo 'no: other hotspot'; echo 'no: no open port'; exit 1" | says; snap > /tmp/s2; sh $D/install.sh > /tmp/out 2>&1; [ $? -ne 0 ] && is /tmp/s2 && grep -q '^no: no open port' /tmp/out && [ "`cat /tmp/unit_asked`" = "$D/wlaa_unit $TRAIN_NOW" ] && [ ! -f $D/units/$X.conf ] && ok || { bad "another unit: refused, and says what differs"; cat /tmp/out; }
+for w in card memory; do
+    unit; helper; if [ $w = memory ]; then echo "case \"\$0\" in /tmp/*) cat $Y ;; *) exit 126 ;; esac"; else echo "cat $Y"; fi | says
+    sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && $T/cmp -s $Y $A/unit.conf && $T/cmp -s $Y $D/units/$X.conf && [ -f $D/backup/btstack.$X ] && [ ! -d $A/cp ] && [ ! -f $A/aa_off ] && [ -f $A/autostart ] && [ ! -f /tmp/wlaa_unit ] && grep -q "NOT TESTED" /tmp/out && ok || { bad "the known programs: installs ($w)"; cat /tmp/out; }
+    : > /tmp/aabt.started; st; grep -q "apport=7501" /tmp/mnt_args && ok || { bad "and starts ($w)"; cat /tmp/out; }
+    sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ `grep -c . /tmp/unit_asked` -ge 2 ] && ok || { bad "asks again at the next install ($w)"; cat /tmp/out; }
+    sh $D/uninstall.sh > /tmp/out 2>&1; is /tmp/s0 && [ ! -d $A ] && ok || { bad "uninstall gives back the unit ($w)"; cat /tmp/out; }
+done
+# the unit lost our folder: by this card's own file, and with a new card by asking again
+for w in file ask; do
+    unit; helper; echo "cat $Y" | says; sh $D/install.sh > /dev/null 2>&1; rm -r $A; if [ $w = ask ]; then rm $D/units/$X.conf; fi; rm -f /tmp/unit_asked
+    sh $D/uninstall.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ `wc -c < $B` -eq 1846500 ] && [ ! -f $B.aabt-factory ] && ok || { bad "uninstall without our folder ($w)"; cat /tmp/out; }
+    if [ $w = ask ]; then [ -f /tmp/unit_asked ]; else [ ! -f /tmp/unit_asked ]; fi && ok || bad "asked only without the file ($w)"
+done
+# a second car with the same train and another build: the first one's file on the card is not believed
+unit; helper; sed 's/=1846500/=1846400/' $Y > $D/units/$X.conf; echo "cat $Y" | says; sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && $T/cmp -s $Y $A/unit.conf && ok || { bad "an older answer on the card"; cat /tmp/out; }
+unit; echo "sed 's/=1846500/=1846400/' $Y" | says; snap > /tmp/s2; sh $D/install.sh > /tmp/out 2>&1; [ $? -ne 0 ] && is /tmp/s2 && ok || { bad "a wrong size: nothing changed"; cat /tmp/out; }
+# CHECK.txt: says yes or no and installs nothing, on a train we know and on one we don't
+check() { snap | grep -v aabt.esd > /tmp/s2; cp "$D/to only check your unit, move this file up one folder/CHECK.txt" $D/; ready; snap > /tmp/now; $T/cmp -s /tmp/s2 /tmp/now && grep -q "$1" $D/update_result.txt && grep -q "Nothing was installed" $D/update_result.txt && ! grep -q "AABT_OK\|NOT INSTALLED" $D/update_result.txt && ok || { bad "check only: $1"; cat $D/update_result.txt; $T/diff /tmp/s2 /tmp/now; }; }
+unit; echo "cat $Y" | says; check "CHECK: YES"; grep -q "^Unit: $TRAIN_NOW" $D/update_result.txt && grep -q "please send us" $D/update_result.txt && ok || bad "asks for the answer of a new train"
+unit; echo "echo 'no: other hotspot'; exit 1" | says; check "CHECK: NO"; grep -q "^no: other hotspot" $D/update_result.txt && ok || bad "what differs"
+TRAIN_NOW=MHI2_ER_VWG13_P4521_2; SIZE=1846503; unit; sed 's/MHI2_ER_SEG11_P4708/MHI2_ER_VWG13_P4521/; s/=1846500/=1846503/' $Y > /tmp/unit_yes1; echo "cat /tmp/unit_yes1" | says; check "CHECK: YES"; ! grep -q "please send us" $D/update_result.txt && $T/cmp -s $C/MHI2_ER_VWG13_P4521.conf $D/units/MHI2_ER_VWG13_P4521.conf && ok || bad "a train we know keeps its own file"
+rm "$D/CHECK.txt"; ready; grep -q AABT_OK $D/update_result.txt && ok || bad "without CHECK.txt it installs"; sh $D/uninstall.sh > /dev/null 2>&1
+TRAIN_NOW=MHI2_ER_SEG11_P4708_1; SIZE=1846500
+unit; helper; echo "cat $Y" | says; sh $D/status.sh > /tmp/out 2>&1; grep -q "^unit check (0): # Checked on the unit itself" /tmp/out && [ -f $D/unit_check.txt ] && ok || { bad "status shows the check"; cat /tmp/out; }
+# P4512: its menu software was read (units/*.menu), its programs are asked for on the unit. A yes gives it everything
+if [ -d $D/cp/menu ] && [ -d $D/settings ]; then
+TRAIN_NOW=MHI2_ER_VWG13_P4512_2; X=MHI2_ER_VWG13_P4512; M=$C/$X.menu; L=/mnt/app/eso/hmi/lsd; sed "s/MHI2_ER_SEG11_P4708/$X/" $Y > /tmp/unit_yes2; cat /tmp/unit_yes2 $M > /tmp/unit_all
+own() { unit; lsdsize $1; helper; cp $L/lsd.sh /tmp/lsd0; echo "cat /tmp/unit_yes2" | says; }
+own `val LSD_SIZE $M`; sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && $T/cmp -s /tmp/unit_all $A/unit.conf && [ -f $A/cp_on ] && [ ! -f $A/aa_off ] && [ -f $A/autostart ] && $T/cmp -s $D/cp/menu/eu.jar $A/cp/menu.jar && grep -q WirelessCarPlay $L/lsd.sh && ok || { bad "P4512: CarPlay on"; cat /tmp/out; }
+[ "`cat $L/mibsettings/BY_WIRELESS`" = vw ] && $T/cmp -s $D/settings/vw/MibSettings.jar $L/jars/MibSettings.jar && [ `grep -l '# mib2h-wireless$' /mnt/system/etc/pf*.conf | wc -l` -eq 4 ] && ok || { bad "P4512: the page, and CarPlay's ports"; cat /tmp/out $D/install.log; }
+sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && $T/cmp -s /tmp/unit_all $A/unit.conf && [ -f $A/cp_on ] && ok || { bad "P4512: a second install"; cat /tmp/out; }
+sh $D/uninstall.sh > /tmp/out 2>&1; is /tmp/s0 && [ ! -d $A ] && ok || { bad "P4512: uninstall gives back the unit"; cat /tmp/out; $T/diff /tmp/s0 /tmp/now; }
+own 55830308; sh $D/install.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ ! -f $A/cp_on ] && [ ! -d $L/mibsettings ] && $T/cmp -s $L/lsd.sh /tmp/lsd0 && [ ! -f $A/aa_off ] && ok || { bad "P4512 with other menu software: Android Auto only"; cat /tmp/out; }
+own `val LSD_SIZE $M`; echo "echo 'no: other hotspot'; exit 1" | says; snap > /tmp/s2; sh $D/install.sh > /tmp/out 2>&1; [ $? -ne 0 ] && is /tmp/s2 && [ ! -f $D/units/$X.conf ] && ok || { bad "P4512 that differs: nothing changed"; cat /tmp/out; }
+! grep -q "Another wireless CarPlay" /tmp/out && ok || bad "no other CarPlay there"; mkdir -p /mnt/app/wlcp; for t in $TRAIN_NOW MHI2_ER_VWG13_P4521_2; do TRAIN_NOW=$t; SIZE=9000; own `val LSD_SIZE $M`; echo "echo 'no: no btstack'; exit 1" | says; snap > /tmp/s2; sh $D/install.sh > /tmp/out 2>&1; [ $? -ne 0 ] && is /tmp/s2 && grep -q "Another wireless CarPlay is installed here" /tmp/out && ok || { bad "$t with another wireless CarPlay"; cat /tmp/out; }; done; rm -r /mnt/app/wlcp
+fi
 fi
 echo "aabt card, trains ${2:-}: $PASS passed, $FAIL failed"; [ $FAIL = 0 ]; exit
 fi
@@ -396,7 +442,7 @@ boot; [ -f /tmp/mnt_args ] && grep -q '^started by itself' /tmp/wlaa.boot && [ "
 [ `grep -c '^radio' /tmp/hs_calls` -eq 1 ] && [ `grep -c '^find' /tmp/hs_calls` -eq 1 ] && ok || { bad "boot start: password first, channel looked at once"; cat /tmp/hs_calls; }
 $B > /tmp/o1 2>&1; sleep 1; [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "second btstack start in a boot starts nothing"
 mkdir -p /dev/ooc; echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && grep -q 'mode swdl' /tmp/wlaa.boot && ok || bad "boot in update mode"
-echo normal > /dev/ooc/startup; AABT_PROVEN=20
+echo normal > /dev/ooc/startup; AABT_PROVEN=20; AABT_QUIET=99; export AABT_QUIET
 boot; boot; boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "three short starts counted"
 boot; [ ! -f /tmp/mnt_args ] && grep -q 'NOT STARTED this time' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 2 ] && ok || { bad "guard after three"; cat /tmp/wlaa.boot; }
 boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || { bad "the start after that tries again"; cat /tmp/wlaa.boot; }
@@ -405,7 +451,13 @@ sleep 20     # the earlier rounds put the count back to 0, as a unit that keeps 
 AABT_PROVEN=60; AABT_RUNS=0; export AABT_RUNS; echo 2 > /mnt/ota/aabt/boots; boot; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "counted before it runs"
 : > /tmp/wlaa.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "Android Auto runs: a good start, also on a short trip"
 echo 2 > /mnt/ota/aabt/boots; boot; mkdir -p /ramdisk/wlcp/hmi; echo state=up > /ramdisk/wlcp/hmi/session; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "CarPlay runs: a good start too"; rm -f /ramdisk/wlcp/hmi/session
-AABT_PROVEN=0; echo 3 > /mnt/ota/aabt/boots; sh $D/boot_switch.sh > /dev/null; sh $D/boot_switch.sh > /dev/null; boot; [ -f /tmp/mnt_args ] && ok || bad "off and on tries again"
+# a hybrid that charges wakes the unit with nobody in the car (issue 12): no phone, no failed start
+AABT_PROVEN=40; AABT_QUIET=5; echo 2 > /mnt/ota/aabt/boots; boot; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "parked: counted before it runs"
+sleep 5; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "parked: a wake without a phone is not a failed start"
+: > /tmp/wlaa.phone; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "a phone came: counted until Android Auto runs"
+: > /tmp/wlaa.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "a phone came and Android Auto runs"; rm -f /tmp/wlaa.phone /tmp/wlaa.active
+echo 2 > /mnt/ota/aabt/boots; boot; : > /tmp/wcp.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "an iPhone came: still counted"; rm -f /tmp/wcp.active; sleep 5
+AABT_QUIET=99; AABT_PROVEN=0; echo 3 > /mnt/ota/aabt/boots; sh $D/boot_switch.sh > /dev/null; sh $D/boot_switch.sh > /dev/null; boot; [ -f /tmp/mnt_args ] && ok || bad "off and on tries again"
 : > $A/off; boot; [ ! -f /tmp/mnt_args ] && ok || bad "boot with the test off"; rm -f $A/off
 rm -rf /mnt/ota/aabt; : > /mnt/ota/aabt; boot; [ ! -f /tmp/mnt_args ] && grep -q 'cannot keep count' /tmp/wlaa.boot && ok || bad "no count, no start"; rm -f /mnt/ota/aabt
 boot; [ -f /mnt/ota/aabt/boots ] && ok || bad "count folder"
@@ -473,6 +525,7 @@ unit; rm $D/devu-wlaa.so; no "missing driver"
 unit; rm $D/wlaa_wifi; no "missing Wi-Fi helper"
 unit; rm $D/wcp_bt; no "missing CarPlay helper"
 unit; rm $D/boot.sh; no "missing boot script"
+unit; rm $D/wlaa_unit; no "missing unit check"
 unit; rm $D/cp/menu.sh; no "missing menu part script"
 unit; rm $D/hotspot_radio.sh; no "missing channel script"
 unit; rm $D/mib2h-wireless.msd; no "missing page section"

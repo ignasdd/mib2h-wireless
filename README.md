@@ -1,7 +1,7 @@
 # mib2h-wireless: wireless Android Auto and CarPlay for MIB2 High
 
 > **⚠️ TEST BUILD. Read this first.**
-> - Wireless Android Auto has run in **one car**, a VW Golf (`MHI2_ER_VWG13_P4521`). Wireless CarPlay has **never** run in a car. The other trains were only checked on a computer.
+> - Wireless Android Auto has run in **three cars**, all VW: `P4521` (a Golf), `K4525` and `K3342`. Wireless CarPlay has run in one of them, the `K4525`. Everything else was only checked on a computer.
 > - It changes the unit's Bluetooth start, and by default adds a settings page to its menu software. If the menu software doesn't come up afterwards,
 >   the unit's own menus can't undo it. **Have working SSH access to the unit before you install.** Without SSH, wait for a release that has been in more cars.
 > - Everything can be undone with the same card. **Keep the card**, it holds the backup.
@@ -21,7 +21,7 @@ No dongle: it uses the car's own Bluetooth and hotspot. It works beside
 
 ## Where it stands
 
-State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
+State 2026-12-29. "Golf" is `MHI2_ER_VWG13_P4521`.
 
 | | State |
 |---|---|
@@ -29,36 +29,43 @@ State 2026-12-28. "Golf" is the only car so far, `MHI2_ER_VWG13_P4521`.
 | Android Auto reading the phone's Wi-Fi itself, without the virtual USB phone in between | **works in the Golf** (2026-12-28, parked and one drive), less work for the unit. The wireless card installs it on every train when the cluster map is there; elsewhere than the Golf **no car yet**. If one of its checks says no, or the handover is refused, Android Auto uses the virtual USB phone. Install the cluster map first: installing it again later switches the direct way off, until you install Wireless again |
 | Faster start | Golf, 2026-12-28: Android Auto 40 s after the unit starts (45 to 52 s before). The phone takes 4 to 12 s of that to join |
 | Hotspot switched on and its password found by itself | works in the Golf |
-| Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back |
+| Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back. Not always in a plug-in hybrid: charging wakes the unit, and every wake counted as a failed start ([issue 12](https://github.com/mib2h/mib2h-wireless/issues/12)). Fixed in test5, no car yet |
 | Coming back after a drop while the unit stays on | not reliable: see [Known problems](#known-problems) |
 | The factory menu forgetting a phone after one failed start, or staying on "connecting" (cable and wireless) | a separate test, [reconnect](reconnect/README.txt), only for `ER_VWG13_P4521` with `MU1367`, not on the wireless card. Tested on a computer, **no car yet** |
 | Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start. Up to test2 it could come back on during a session (found in a Passat, [issue 11](https://github.com/mib2h/mib2h-wireless/issues/11)); fixed, not car-tested |
 | New hotspot name and password, channel and width | built, not proven in a car |
 | VW `K3342` | **works in a Passat** (frekbou, 2026-12-28, parked): Android Auto with picture, sound, touch, calls and the cockpit map, and it starts by itself |
-| 51 other trains | prepared from their firmware, no car yet |
-| VW `K4525` | same software number as the Golf's; its firmware isn't here, so the card compares sizes and refuses if they differ. A tester's car has run both Android Auto and CarPlay |
-| Settings page | on 48 of the 54 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
+| VW `K4525` | **works** (tulio150, 2026-12-28): Android Auto and CarPlay. Everything used here is the same as in the Golf's firmware |
+| 52 other trains | prepared from their firmware, no car yet |
+| Any other `MHI2_` firmware | new in test5: before it changes anything, the card compares the unit's own programs with the ones we know. The same: it installs Android Auto. Not the same: it changes nothing and says what differs. It gives the right answer for all 69 firmwares we have here, **no car yet** |
+| VW `P4512` | new in test5: the card asks the unit like that too, and then it gets CarPlay with the cockpit map and the settings page as well, because we have its menu software (thanks to EskelPL). **No car yet** with this card; chrzanowy's CarPlay was written in a `P4512` |
+| Settings page | on 49 of the 55 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
 | Wireless CarPlay: picture, sound, touch | built for 18 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay). **Works in a VW `K4525`** (a tester's car, the version before the cockpit map) |
 | Wireless CarPlay: the map in the cockpit | **works in a VW `K4525`** (tulio150, 2026-12-28), with [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map). Still open there: after using the iPhone with a cable the map stayed away and CarPlay then stopped connecting ([issue 7](https://github.com/mib2h/mib2h-wireless/issues/7)); no track info or map zoom yet |
-| Wireless CarPlay on the other 36 trains (Audi, Porsche) | only the talk over Bluetooth: their part of the unit's menu software is still to be made |
+| Wireless CarPlay on the other 37 trains (Audi, Porsche) | only the talk over Bluetooth: their part of the unit's menu software is still to be made |
 
 ## Which cars
 
-54 trains are on the card; the install refuses every other one. **Three VWs have run it: `P4521` and `K3342` (Android Auto), and `K4525` (both).** The others
+55 trains are on the card. **Three VWs have run it: `P4521` and `K3342` (Android Auto), and `K4525` (both).** The others
 were compared with the Golf's firmware file by file (`tools/make_units.py`). After a first install Android
 Auto and "Start by itself" are on, on every train, and CarPlay on the 18 trains that show its picture; the first phone wins. A train is the firmware name without the last `_1` or `_2`.
 
 | Make | Trains (`MHI2_...`) |
 |---|---|
-| VW | `ER_VWG13_P4521` (**tested**), `ER_VWG13_K4525`, `ER_VWG11_K3342` (**tested**), `ER_VWG11_` K3332, P3301, `US_VWG13_P3659`, `CN_VW48x_` P0627, P0841, P1102 |
+| VW | `ER_VWG13_P4521` (**tested**), `ER_VWG13_K4525` (**tested**), `ER_VWG11_K3342` (**tested**), `ER_VWG11_` K3332, P3301, `US_VWG13_P3659`, `CN_VW48x_` P0627, P0841, P1102. Asked on the unit first: `ER_VWG13_P4512` |
 | Skoda | `ER_SKG13_` P4518, P4526, `ER_SKG11_` K3333, K3343 |
 | SEAT | `ER_SEG11_` K4522, P3302, P4193, P4517, P4709 |
-| Audi (Europe) | `AU37x_` P4203, P5089, `AU276_P5088`, `AU43x_P5098`, `AU57x_` K2570, K2589, K3663, P3634, `AU62x_` K3331, P5099, `AUG22_` K3346, P3241 |
+| Audi (Europe) | `AU37x_` P4203, P5089, `AU276_P5088`, `AU43x_P5098`, `AU57x_` K2570, K2589, K3663, P3634, `AU62x_` K3331, P5099, `AUG22_` K3344, K3346, P3241 |
 | Audi (USA) | `AU276_P5083`, `AU37x_` K5512, P4219, P5107, `AU43x_` P5124, P5180, `AU57x_` K3324, K3341, `AU62x_` K2569, K2588, P5125, P5181, `AUG22_` K3345, K3347 |
 | Audi (China) | `AU57x_K1006`, `AUG22_K0730` |
 | Porsche | `ER_POG11_` K4185, K5126, `ER_POG24_` K4196, K4224, K5137, `US_POG11_K5186`, `US_POG24_K5136`, `CN_POG11_K0816` |
 
-Not listed? [PORTING.md](PORTING.md) says which trains can't work, which may later, and how to add one.
+**Not listed?** The card finds out on the unit itself: it installs only when the unit's programs are the ones we know. Then you get Android Auto; CarPlay
+needs that firmware's menu software first (we have it for `P4512`). Some older trains can't work: [PORTING.md](PORTING.md) says which, and how to add one.
+
+**Only want to know?** Move `CHECK.txt` out of the folder "to only check your unit" into `aabt`, and let the update run. Nothing is installed.
+`aabt/update_result.txt` then says YES or NO. If your train isn't listed, please post that file in an
+[issue](https://github.com/mib2h/mib2h-wireless/issues): it holds sizes and addresses inside the unit's programs, nothing about you or your car.
 
 ## Install and first start
 
@@ -83,9 +90,9 @@ After every restart of the unit press Start again, unless you switched on "Start
 
 ## Testing CarPlay
 
-**It has run in one car, a VW `K4525`; its map in the cockpit in none.** Test only while parked, and keep the card: it can undo everything.
+**It has run in one car, a VW `K4525`, with its map in the cockpit too.** Test only while parked, and keep the card: it can undo everything.
 
-You need an iPhone, CarPlay that already works with a cable, and one of these trains: VW `P4521`, `K4525`, `K3332`, `K3342`, `P3301`,
+You need an iPhone, CarPlay that already works with a cable, and one of these trains: VW `P4521`, `K4525`, `P4512`, `K3332`, `K3342`, `P3301`,
 `P3659` (USA), `P0627`, `P0841`, `P1102` (China); Skoda `P4518`, `P4526`, `K3333`, `K3343`; SEAT `K4522`, `P3302`, `P4193`, `P4517`, `P4709`. No other wireless CarPlay may be installed.
 
 1. Do steps 1 and 2 above.
@@ -155,9 +162,9 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 | 9. Everything here: off / on | on | after a restart |
 | 10. Android Auto: direct / virtual USB phone | direct, when the cluster map is there | at the next connection |
 
-- **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. A start counts as good when the unit has run for 90 seconds, or when
-  Android Auto or CarPlay has run for 10. After three starts in a row that were not (short trips, or a unit that restarts), it leaves one out
-  and tries again at the next; "Start now" works meanwhile. It does nothing while the unit is in update mode.
+- **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. A start counts as good when no phone has come 10 seconds after it (a plug-in hybrid
+  that charges wakes the unit with nobody in the car), when Android Auto or CarPlay has run for 10 seconds, or the unit for 90. After three
+  starts in a row that were not (a unit that restarts), it leaves one out and tries again at the next; "Start now" works meanwhile. It does nothing while the unit is in update mode.
 - **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. The search goes on 30 seconds after the phone has left. The hotspot is never touched. If the car is already on a network when you choose paused, it stays on it. If you switch
   the car's Wi-Fi off yourself during a pause, it is switched on again afterwards.
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's

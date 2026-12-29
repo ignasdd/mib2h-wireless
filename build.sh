@@ -11,6 +11,9 @@ bash cockpit/test.sh | tail -1
 bash tests/lsd_jar_test.sh | tail -1
 cc -Wall -Wextra -o build/aabt_host_test aabt_host_test.c -lpthread
 build/aabt_host_test; rm -f /tmp/aabt.log
+cc -O2 -Wall -Wextra -DWLAA_TEST -o build/wlaa_unit_host wlaa_unit.c
+cc -O2 -Wall -Wextra -DWLAA_TEST -DWLAA_NO_TABLE -o build/wlaa_unit_finder wlaa_unit.c
+bash tests/unit_check_test.sh & UNIT=$!       # against every firmware when FIRMWARES names their folder
 bash wlaa_test.sh build/wlaa_test & HOST=$!    # beside the cross build
 python3 -I wlaa_wifi_test.py & WIFI=$!
 need() { docker image inspect "$1" > /dev/null 2>&1 || sh tools/docker_image.sh "$@"; }
@@ -29,21 +32,22 @@ docker run --rm --platform=linux/amd64 -v "$ROOT":/work -w /work qnx65-armv7-too
       -Wl,--exclude-libs,ALL -lsocket -o build/aabt/libwlaa_direct.so
   $P-gcc -O2 -Wall -Wextra -Werror $E/wlaa_wifi.c -lsocket -o build/aabt/wlaa_wifi
   $P-gcc -O2 -Wall -Wextra -Werror $E/wlaa_hotspot.c -lsocket -o build/aabt/wlaa_hotspot
+  $P-gcc -O2 -Wall -Wextra -Werror $E/wlaa_unit.c -o build/aabt/wlaa_unit
   $P-gcc -O2 -std=gnu99 -Wall -Wextra -Werror -Wno-unused-parameter -I$E/iap2 $E/wcp_bt.c $E/iap2/iap2_link.c $E/iap2/iap2_msg.c \
       $E/iap2/iap2_auth.c $E/iap2/iap2_ident.c $E/iap2/mfi_signer.c $E/iap2/mfi_i2c_qnx.c -lsocket -o build/aabt/wcp_bt
-  $P-strip --strip-debug build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/libwlaa_direct.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt
-  for f in wlaa_wifi wlaa_hotspot wcp_bt; do echo "$f needs:" `$P-readelf -d build/aabt/$f | sed -n "s/.*NEEDED.*\[\(.*\)\]/\1/p"`; done
+  $P-strip --strip-debug build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/libwlaa_direct.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt build/aabt/wlaa_unit
+  for f in wlaa_wifi wlaa_hotspot wcp_bt wlaa_unit; do echo "$f needs:" `$P-readelf -d build/aabt/$f | sed -n "s/.*NEEDED.*\[\(.*\)\]/\1/p"`; done
   for f in libaabt_probe devu-wlaa libwlaa_direct; do echo "$f needs:" `$P-readelf -d build/aabt/$f.so | sed -n "s/.*NEEDED.*\[\(.*\)\]/\1/p"`; done
   echo "exports:" `$P-nm -D --defined-only build/aabt/devu-wlaa.so | sed "s/.* //"`
   $P-nm -D --undefined-only build/aabt/devu-wlaa.so | sed "s/.* //" > build/aabt/devu-wlaa.undef'
-python3 -I tools/exe_check.py build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/libwlaa_direct.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt
-wait $HOST; wait $WIFI      # the driver test is about timing: the next ones start after it
+python3 -I tools/exe_check.py build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/libwlaa_direct.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt build/aabt/wlaa_unit
+wait $HOST; wait $WIFI; wait $UNIT      # the driver test is about timing: the next ones start after it
 python3 -I wlaa_hotspot_test.py & HOT=$!
 bash wcp_test.sh build/wcp_test & WCP=$!
 OUT=dist/aabt-step2b; rm -rf "$OUT"; mkdir -p "$OUT/aabt"
 mkdir -p "$OUT/aabt/GEM"
 cp -R card/. "$OUT/aabt/"; mv "$OUT/aabt/aabt.esd" "$OUT/aabt/GEM/aabt.esd"
-cp "$OUT/aabt/GEM/aabt.esd" scripts/lib_app_mount.sh build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt "$OUT/aabt/"
+cp "$OUT/aabt/GEM/aabt.esd" scripts/lib_app_mount.sh build/aabt/libaabt_probe.so build/aabt/devu-wlaa.so build/aabt/wlaa_wifi build/aabt/wlaa_hotspot build/aabt/wcp_bt build/aabt/wlaa_unit "$OUT/aabt/"
 cp page/mib2h-wireless.* "$OUT/aabt/"
 # The direct way: the scripts of its own test card, without that card's update part.
 X="$OUT/aabt/direct"; cp -R direct/card "$X"; rm -r "$X/final" "$X/GEM" "$X/switch.sh"
@@ -73,7 +77,10 @@ if [ -n "${PAGES:-}" ]; then
         # some units write their train in capitals (AU37X for AU37x)
         awk '{ print } !/^#/ && NF { u = toupper($1); if (u != $1) { $1 = u; print } }' "$PAGES/$k/TRAINS" > "$OUT/aabt/settings/$k/TRAINS"
     done
+    # trains whose page is one of these jars, found after they were built (2026-12-29)
     echo MHI2_ER_VWG13_K4525 >> "$OUT/aabt/settings/vw/TRAINS"      # PAGE_LSD in its card/units file is checked first
+    echo MHI2_ER_VWG13_P4512 >> "$OUT/aabt/settings/vw/TRAINS"      # the same, in its card/units/*.menu file
+    echo "MHI2_ER_AUG22_K3344 MibSettings-k3346.jar" >> "$OUT/aabt/settings/audi/TRAINS"      # K3346 under another name
     n=$(find "$OUT/aabt/settings" -name '*.jar' | wc -l | tr -d ' ')
     [ "$n" = "$(grep -vc '^#' page/PINS)" ] || { echo "REJECTED: $n page jars, not those of page/PINS"; exit 1; }
     cp page/SOURCE.txt "$OUT/aabt/settings/"
@@ -89,6 +96,8 @@ fi
 cp README.md "$OUT/aabt/README.md"
 M="$OUT/aabt/to uninstall, move this file up one folder"; mkdir -p "$M"
 printf 'While UNINSTALL.txt is in the aabt folder, the update from this card\r\nREMOVES the wireless test. Move it back here afterwards.\r\n' > "$M/UNINSTALL.txt"
+M="$OUT/aabt/to only check your unit, move this file up one folder"; mkdir -p "$M"
+printf 'While CHECK.txt is in the aabt folder, the update from this card installs\r\nNOTHING. It only compares the programs on your unit with the ones we know and\r\nwrites the answer to aabt/update_result.txt. Move it back here to install.\r\n' > "$M/CHECK.txt"
 : > "$OUT/Swdlautorun.txt"
 python3 tools/check_scripts.py "$OUT/aabt"
 python3 tools/unit_shell_lint.py "$OUT/aabt"

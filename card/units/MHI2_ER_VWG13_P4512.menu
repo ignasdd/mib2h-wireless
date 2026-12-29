@@ -1,0 +1,9 @@
+# P4512's menu software was read (a tester's lsd.jxe, 2026-12-29), the rest of its firmware wasn't. unit_conf.sh adds these lines when
+# the unit's own programs are the known ones. The settings page and CarPlay's part, built for it, are the files already on this card.
+PAGE_LSD=55830309
+LSD_SIZE=55830309
+CP_WIDTH=1264
+CP_HEIGHT=640
+CP_WIDTH_MM=206
+CP_HEIGHT_MM=104
+CP_MENU=eu

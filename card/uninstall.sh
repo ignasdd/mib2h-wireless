@@ -8,19 +8,8 @@ mount -uw "`dirname "$D"`" 2>/dev/null   # the card is read-only when the green 
 # This train's sizes: from the unit, else from the card.
 CONF=/mnt/app/eso/aabt/unit.conf
 if [ ! -f $CONF ]; then
-    TRAIN=
-    for f in /net/rcc/dev/shmem/version.txt /dev/shmem/version.txt; do
-        if [ -f "$f" ]; then
-            TRAIN=`grep "Current train" "$f" | sed 's/Current train = //' | sed -e 's|["'"'"']||g' | sed 's/\r//'`
-            break
-        fi
-    done
-    CONF=
-    T=`echo "$TRAIN" | awk '{ print toupper($0) }'`      # AU37x here, AU37X there
-    for f in "$D"/units/*.conf; do
-        N=`sed -n 's/^TRAIN=//p' "$f"`
-        if [ -n "$N" ]; then case "$T" in "$N"|"$N"_*) CONF=$f ;; esac; fi
-    done
+    . "$D/unit_conf.sh"
+    if [ -z "$CONF" ]; then unit_ask; fi
 fi
 BTSTACK_SIZE=
 if [ -n "$CONF" ]; then . "$CONF"; fi
