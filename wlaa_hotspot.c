@@ -232,16 +232,19 @@ static int settled(void)
     return 0;
 }
 
-static int right(const struct uap_radio *r, int ch, int mode)
+/* On automatic the unit picks 1, 6 or 11, and at 11 the second half of 40 MHz can only lie below: so
+ * the width is compared, not the side (issue 13). "set": automatic was set for sure, by the unit's own
+ * file or by us just now, should the tool no longer say so once a channel is picked. */
+static int right(const struct uap_radio *r, int ch, int mode, int set)
 {
-    if ((r->mode & 6) != (mode & 6)) return 0;
-    return ch == 0 ? (r->mode & 1) : r->channel == ch && !(r->mode & 1);
+    if (ch == 0) return ((r->mode & 1) || set) && !(r->mode & 6) == !(mode & 6);
+    return r->channel == ch && r->mode == mode;
 }
 
 /* 1 right (now or already), 0 left alone, -1 it did not work */
 static int radio(int own_width)
 {
-    int ch = chosen("channel", 13), w = chosen("width", 40), mode, i, rc = -1;
+    int ch = chosen("channel", 13), w = chosen("width", 40), mode, i, rc = -1, set;
     struct wlaa_ap a;
     struct uap_radio r, now;
     char c[8], m[8], b[512];
@@ -249,16 +252,19 @@ static int radio(int own_width)
     if (ch < 0 && w < 0 && !own_width) return 0;
     if (!lock()) { lg("channel and width: another one is busy with it"); return 0; }
     if (switch_state() != 1 || !settled()) { lg("channel and width: the hotspot is not up"); rc = 0; goto out; }
-    if (ch < 0) { ap_read_cfg(AP_CFG, &a); ch = a.channel; memset(&a, 0, sizeof a); }
+    set = ap_read_cfg(AP_CFG, &a) && a.channel == 0;
+    if (ch < 0) ch = a.channel;
+    memset(&a, 0, sizeof a);
     if (ch < 0 || ch > 13) { lg("channel and width: odd channel in the unit's file"); rc = 0; goto out; }
     /* as the unit does it: 1-6 with the channel above, the rest with the one below */
     mode = (ch == 0) | (w == 20 ? 0 : ch <= 6 ? 2 : 4);
     if (!uap_radio_get(&r)) { lg("channel and width: the Wi-Fi tool's answer is not one we know"); rc = 0; goto out; }
-    if (right(&r, ch, mode)) { lg("channel %d, %d MHz: as chosen", r.channel, r.mode & 6 ? 40 : 20); rc = 1; goto out; }
+    if (right(&r, ch, mode, set)) { lg("channel %d, %d MHz: as chosen", r.channel, r.mode & 6 ? 40 : 20); rc = 1; goto out; }
     lg("channel %d, %d MHz: to be %d, %d MHz", r.channel, r.mode & 6 ? 40 : 20, ch, mode & 6 ? 40 : 20);
     snprintf(c, sizeof c, "%d", ch); snprintf(m, sizeof m, "%d", mode);
     uap("bss_stop", NULL, NULL, b, sizeof b);
-    if (uap("sys_cfg_channel", c, m, b, sizeof b) < 0 || !strstr(b, "successful")) {
+    set = uap("sys_cfg_channel", c, m, b, sizeof b) >= 0 && strstr(b, "successful") != NULL;
+    if (!set) {
         lg("the Wi-Fi tool did not take channel %s mode %s", c, m);
         snprintf(c, sizeof c, "%d", r.mode & 1 ? 0 : r.channel); snprintf(m, sizeof m, "%d", r.mode);
         uap("sys_cfg_channel", c, m, b, sizeof b);
@@ -273,7 +279,7 @@ static int radio(int own_width)
     else if (!uap_radio_get(&now)) lg("hotspot up again, channel and width not readable");
     else {
         lg("hotspot up again: channel %d, %d MHz", now.channel, now.mode & 6 ? 40 : 20);
-        if (right(&now, ch, mode)) rc = 1;
+        if (right(&now, ch, mode, set)) rc = 1;
         else lg("not as chosen: does the car's own Wi-Fi use another channel?");
     }
 out:
