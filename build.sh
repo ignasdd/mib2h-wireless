@@ -77,8 +77,9 @@ if [ -n "${PAGES:-}" ]; then
         # some units write their train in capitals (AU37X for AU37x)
         awk '{ print } !/^#/ && NF { u = toupper($1); if (u != $1) { $1 = u; print } }' "$PAGES/$k/TRAINS" > "$OUT/aabt/settings/$k/TRAINS"
     done
-    # two trains the page's own project got after these jars were built (its main, 2026-12-29)
+    # trains whose page is one of these jars, found after they were built (2026-12-29)
     echo MHI2_ER_VWG13_K4525 >> "$OUT/aabt/settings/vw/TRAINS"      # PAGE_LSD in its card/units file is checked first
+    echo MHI2_ER_VWG13_P4512 >> "$OUT/aabt/settings/vw/TRAINS"      # the same, in its card/units/*.menu file
     echo "MHI2_ER_AUG22_K3344 MibSettings-k3346.jar" >> "$OUT/aabt/settings/audi/TRAINS"      # K3346 under another name
     n=$(find "$OUT/aabt/settings" -name '*.jar' | wc -l | tr -d ' ')
     [ "$n" = "$(grep -vc '^#' page/PINS)" ] || { echo "REJECTED: $n page jars, not those of page/PINS"; exit 1; }

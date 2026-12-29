@@ -38,6 +38,7 @@ State 2026-12-29. "Golf" is `MHI2_ER_VWG13_P4521`.
 | VW `K4525` | **works** (tulio150, 2026-12-28): Android Auto and CarPlay. Everything used here is the same as in the Golf's firmware |
 | 52 other trains | prepared from their firmware, no car yet |
 | Any other `MHI2_` firmware | new in test5: before it changes anything, the card compares the unit's own programs with the ones we know. The same: it installs Android Auto. Not the same: it changes nothing and says what differs. It gives the right answer for all 69 firmwares we have here, **no car yet** |
+| VW `P4512` | new in test5: the card asks the unit like that too, and then it gets CarPlay with the cockpit map and the settings page as well, because we have its menu software (thanks to EskelPL). **No car yet** with this card; chrzanowy's CarPlay was written in a `P4512` |
 | Settings page | on 49 of the 55 trains. Seen working in a Golf, an Audi A3, an A4, an A6/A7 and (with fixes that are now in) a Passat K3342, with other cards |
 | Wireless CarPlay: picture, sound, touch | built for 18 trains from [chrzanowy's project](https://github.com/chrzanowy/mhi2-wireless-carplay). **Works in a VW `K4525`** (a tester's car, the version before the cockpit map) |
 | Wireless CarPlay: the map in the cockpit | **works in a VW `K4525`** (tulio150, 2026-12-28), with [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map). Still open there: after using the iPhone with a cable the map stayed away and CarPlay then stopped connecting ([issue 7](https://github.com/mib2h/mib2h-wireless/issues/7)); no track info or map zoom yet |
@@ -51,7 +52,7 @@ Auto and "Start by itself" are on, on every train, and CarPlay on the 18 trains 
 
 | Make | Trains (`MHI2_...`) |
 |---|---|
-| VW | `ER_VWG13_P4521` (**tested**), `ER_VWG13_K4525` (**tested**), `ER_VWG11_K3342` (**tested**), `ER_VWG11_` K3332, P3301, `US_VWG13_P3659`, `CN_VW48x_` P0627, P0841, P1102 |
+| VW | `ER_VWG13_P4521` (**tested**), `ER_VWG13_K4525` (**tested**), `ER_VWG11_K3342` (**tested**), `ER_VWG11_` K3332, P3301, `US_VWG13_P3659`, `CN_VW48x_` P0627, P0841, P1102. Asked on the unit first: `ER_VWG13_P4512` |
 | Skoda | `ER_SKG13_` P4518, P4526, `ER_SKG11_` K3333, K3343 |
 | SEAT | `ER_SEG11_` K4522, P3302, P4193, P4517, P4709 |
 | Audi (Europe) | `AU37x_` P4203, P5089, `AU276_P5088`, `AU43x_P5098`, `AU57x_` K2570, K2589, K3663, P3634, `AU62x_` K3331, P5099, `AUG22_` K3344, K3346, P3241 |
@@ -60,7 +61,7 @@ Auto and "Start by itself" are on, on every train, and CarPlay on the 18 trains 
 | Porsche | `ER_POG11_` K4185, K5126, `ER_POG24_` K4196, K4224, K5137, `US_POG11_K5186`, `US_POG24_K5136`, `CN_POG11_K0816` |
 
 **Not listed?** The card finds out on the unit itself: it installs only when the unit's programs are the ones we know. Then you get Android Auto; CarPlay
-needs its own part for each firmware. Some older trains can't work: [PORTING.md](PORTING.md) says which, and how to add one.
+needs that firmware's menu software first (we have it for `P4512`). Some older trains can't work: [PORTING.md](PORTING.md) says which, and how to add one.
 
 **Only want to know?** Move `CHECK.txt` out of the folder "to only check your unit" into `aabt`, and let the update run. Nothing is installed.
 `aabt/update_result.txt` then says YES or NO. If your train isn't listed, please post that file in an
@@ -91,7 +92,7 @@ After every restart of the unit press Start again, unless you switched on "Start
 
 **It has run in one car, a VW `K4525`, with its map in the cockpit too.** Test only while parked, and keep the card: it can undo everything.
 
-You need an iPhone, CarPlay that already works with a cable, and one of these trains: VW `P4521`, `K4525`, `K3332`, `K3342`, `P3301`,
+You need an iPhone, CarPlay that already works with a cable, and one of these trains: VW `P4521`, `K4525`, `P4512`, `K3332`, `K3342`, `P3301`,
 `P3659` (USA), `P0627`, `P0841`, `P1102` (China); Skoda `P4518`, `P4526`, `K3333`, `K3343`; SEAT `K4522`, `P3302`, `P4193`, `P4517`, `P4709`. No other wireless CarPlay may be installed.
 
 1. Do steps 1 and 2 above.

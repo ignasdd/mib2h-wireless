@@ -88,6 +88,8 @@ done
 # any other unit is compared by wlaa_unit, which only reads, and by nothing else
 grep -nE 'O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)|fopen|unlink|rename|system *\(|popen|exec[lv]|mkdir|chmod|devctl' wlaa_unit.c && bad "wlaa_unit.c only reads (rule 3)"
 grep -q 'if ! unit_ask; then' card/install.sh && grep -q '#include "btstacks.h"' wlaa_unit.c && grep -q 'Written by tools/make_units.py' unit_known.h || bad "a unit without a file in units/ is compared before anything else (rule 3)"
+# menu software we have without the rest of the firmware: P4512, built and tested with menu/build.sh and the page's own build, 2026-12-29
+[ "$(ls card/units/*.menu)" = card/units/MHI2_ER_VWG13_P4512.menu ] && [ ! -f card/units/MHI2_ER_VWG13_P4512.conf ] && [ "$(sed -n 's/^PAGE_LSD=//p' card/units/*.menu)" = "$(sed -n 's/^LSD_SIZE=//p' card/units/*.menu)" ] && [ "$(sed -n '$s/=.*//p' card/units/*.menu)" = CP_MENU ] || bad "a .menu file: list it here, with both sizes and CP_MENU last (rule 3)"
 [ "$(grep -l 'Checked on the unit itself' card/units/*.conf | wc -l | sed 's/ //g')" = 0 ] || bad "an answer of a unit in card/units/: those files come from firmware (rule 3)"
 
 # rule 12: the shared tools are the same file in every project (checked when the others are beside this one)

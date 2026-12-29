@@ -37,6 +37,8 @@ anything is changed. It reads only. A yes gives the same file as in `card/units/
 and when only the places in `btstack` are new, the line `place:` has all that `btstacks_auto.h` needs: the train can be added from that line.
 `tests/unit_check_test.sh` with `FIRMWARES` lays every firmware we have out as on a unit: `wlaa_unit` has to say what `make_units.py` says, with
 the table and without it, where it finds the places by itself. 69 of 69, twice.
+When we have a train's `lsd.jxe` and nothing else, `card/units/<train>.menu` adds what CarPlay and the settings page need to a yes: so far `P4512` (MU1161,
+2026-12-29; `_1` and `_2` have the same file). Both builds pass their own tests against it and come out as the files already on the card. Both compare the size of the unit's `lsd.jxe` first.
 
 What makes it safe on a unit nobody has tried: the install compares the train and the size of `btstack`, the start
 compares the size of `io-usb`, and the library compares the code at all six addresses before it does anything.

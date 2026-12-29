@@ -29,6 +29,8 @@ unit_ask()
     N=`sed -n 's/^TRAIN=//p' "$CHECK" 2>/dev/null`
     if [ $RC -ne 0 ] || [ -z "$N" ]; then echo "no: the check did not run on this unit ($RC)" > "$CHECK"; return 1; fi
     if [ -f "$D/units/$N.conf" ] && ! grep "Checked on the unit itself" "$D/units/$N.conf" > /dev/null; then CONF="$D/units/$N.conf"; return 0; fi
+    # a train whose menu software we know: CarPlay's and the page's facts. CP_MENU is the last line: without it there is no CarPlay
+    if [ -f "$D/units/$N.menu" ]; then cat "$D/units/$N.menu" >> "$CHECK"; fi
     cp "$CHECK" "$D/units/$N.conf" 2>/dev/null
     if [ "`wc -c < "$D/units/$N.conf" 2>/dev/null`" != "`wc -c < "$CHECK"`" ]; then
         rm -f "$D/units/$N.conf"; echo "no: the card could not be written" > "$CHECK"; return 1

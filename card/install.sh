@@ -26,6 +26,8 @@ undo()
 }
 trap finish EXIT
 say "=== aabt install"
+# chrzanowy's project has its own program in btstack's place: say so when we refuse for that
+other() { if [ -d /mnt/app/wlcp ]; then say "Another wireless CarPlay is installed here (/mnt/app/wlcp). Remove it with its own card first."; fi; }
 
 . "$D/unit_conf.sh"
 if [ -z "$CONF" ] || grep "Checked on the unit itself" "$CONF" > /dev/null; then      # nobody here has its firmware
@@ -33,6 +35,7 @@ if [ -z "$CONF" ] || grep "Checked on the unit itself" "$CONF" > /dev/null; then
         say "Not supported yet: $TRAIN. Nothing changed."
         say "What is different here (also in aabt/unit_check.txt on the card, nothing private in it):"
         say "`cat "$D/unit_check.txt" 2>/dev/null`"
+        other
         exit 1
     fi
     say "We don't have this firmware. Its own programs were compared instead: they are the ones we know."
@@ -58,6 +61,7 @@ fi
 SZ=`wc -c < "$SRC" 2>/dev/null | sed 's/ //g'`
 if [ "$SZ" != "$BTSTACK_SIZE" ]; then
     say "btstack is $SZ bytes, not the $BTSTACK_SIZE of this train's factory program. Nothing changed."
+    other
     exit 1
 fi
 
