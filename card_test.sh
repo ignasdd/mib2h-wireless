@@ -7,7 +7,7 @@ T=/simtools; PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); }
 bad() { FAIL=$((FAIL+1)); echo "FAIL: $*"; }
 B=/mnt/app/eso/bin/apps/btstack; E=/mnt/app/eso/hmi/engdefs/aabt.esd
-mkdir -p /mnt/ota; snap() { find /mnt/app /mnt/ota /mnt/system/etc/pf*.conf* -type f | $T/sort | while read f; do $T/md5sum "$f"; done; }
+mkdir -p /mnt/ota; snap() { find /mnt/app /mnt/ota /mnt/system/etc/pf*.conf* -type f | $T/sort | while read f; do $T/md5sum "$f"; done; ls -l $B /mnt/app/eso/hmi/lsd/lsd.sh /mnt/system/etc/pf*.conf 2>/dev/null | awk '{ print $1, $NF }'; }
 unit()
 {
     rm -rf /mnt/app/eso /mnt/ota/aabt /mnt/ota/mib2h /tmp/mib2h.safety_net /dev/ooc /tmp/wcp* /tmp/uaputl.cfg /tmp/hs_calls /tmp/sim_hs /tmp/sim_ch /tmp/sim_no* /fs /net/rcc/dev/shmem /tmp/aabt* /tmp/wlaa* /tmp/devu-wlaa.so /tmp/mnt_args /tmp/sim_free
@@ -19,7 +19,7 @@ unit()
     rm -rf /mnt/system/etc/pf* /mnt/system/etc/eso; mkdir -p /mnt/system/etc /mnt/app/armle/sbin; for x in pf pf.ecm0 pf.mlan0 pf.ppp0; do pfconf $x > /mnt/system/etc/$x.conf; done; rm -f /tmp/sim_pf*; fwload
     mkdir -p /mnt/app/eso/hmi/lsd/jars /ifs; lsdsh > /mnt/app/eso/hmi/lsd/lsd.sh; lsdsize 55840541
     { echo '#!/bin/sh'; echo 'echo "factory preload=$LD_PRELOAD on=$AABT_ON args=$*"; exit 0'; } > $B
-    n=$((${SIZE:-1846503} - `wc -c < $B`)); head -c $n /dev/zero >> $B; chmod 755 $B
+    n=$((${SIZE:-1846503} - `wc -c < $B`)); head -c $n /dev/zero >> $B; chmod 777 $B /mnt/app/eso/hmi/lsd/lsd.sh      # the factory's modes
     echo "Current train = '${TRAIN_NOW:-MHI2_ER_VWG13_P4521_2}'" > /net/rcc/dev/shmem/version.txt
     snap > /tmp/s0
     cp $D/GEM/aabt.esd $E          # what the update itself copies

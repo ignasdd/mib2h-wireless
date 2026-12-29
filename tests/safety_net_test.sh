@@ -168,6 +168,7 @@ short_a6()
     echo 'BOOTCLASSPATH="$BOOTCLASSPATH:$LSD_DIR/lsd.jxe"'; echo 'BOOTCLASSPATH="$BOOTCLASSPATH:/eso/hmi/lsd/jars/lang_data.zip:/eso/hmi/lsd/jars/ext_logs.zip"'
     echo 'on -p 12 /ifs/jre/bin/j9 $VMOPTIONS -Xbootclasspath:$BOOTCLASSPATH -jxe:$LSD_DIR/lsd.jxe &'
 }
+mode() { case "`ls -l $L`" in -rwxrwxrwx*) ok ;; *) bad "$t: $1: lsd.sh has another mode than before: `ls -l $L`" ;; esac; }
 mkdir -p $X/lsds
 REAL=0; if [ -z "$R" ]; then for f in /lsds/*/lsd.sh; do if [ -f "$f" ]; then REAL=1; fi; break; done; fi
 if [ $REAL -eq 1 ]; then for f in /lsds/*/lsd.sh; do d=${f%/lsd.sh}; echo "${d##*/} $f"; done > $X/list
@@ -178,7 +179,7 @@ while read -r t f; do
     DONE=$((DONE+1))
     rm -rf $APP/eso/hmi $N $M $ONCE; mkdir -p $J; for d in config hmi lib res Resources; do mkdir -p $APP/eso/hmi/lsd/$d; echo x > $APP/eso/hmi/lsd/$d/x; done
     for j in $FACTORY; do echo "$j" > $J/$j; done
-    cp $f $L; chmod 755 $L; cp $L $X/factory.sh
+    cp $f $L; chmod 777 $L; cp $L $X/factory.sh
     start normal $X/n0; start swdl $X/u0
     grep -q 'jxe' $X/n0 && grep -q 'jxe' $X/u0 && [ `grep -c '/j9$' $X/n0` -eq 1 ] && ok || { bad "$t: the start script itself does not run here"; cat $X/n0 | head -5; continue; }
     # the net alone
@@ -187,7 +188,7 @@ while read -r t f; do
     cp $L $X/net_only.sh; tool net on wireless $X/net.sh; same $X/net_only.sh $L "a second time changes nothing"
     start normal $X/n; same $X/n0 $X/n "the net alone changes nothing in a normal start"
     start swdl $X/n; same $X/u0 $X/n "nor in an update"
-    tool net off wireless; same $X/factory.sh $L "net off gives the file back"; [ ! -d $N ] && [ ! -d $M ] && [ ! -f $L.before_net ] && ok || bad "$t: net off leaves something"
+    tool net off wireless; same $X/factory.sh $L "net off gives the file back"; mode "net off"; [ ! -d $N ] && [ ! -d $M ] && [ ! -f $L.before_net ] && ok || bad "$t: net off leaves something"
     # parts, the way each project adds them
     tool net on wireless $X/net.sh
     PARTS="WirelessCarPlay.jar NavActiveIgnore.jar"
@@ -214,7 +215,7 @@ while read -r t f; do
     for p in $PARTS; do tool remove $p || { bad "$t: remove $p"; cat $X/tool; }; done
     line_ends $X/net_only.sh $L "the parts are out, the net is still in"
     : > $N/owners/cluster-map; tool net off wireless; [ -f $N/safety_net.sh ] && grep -q 'cluster-map uses it' $X/tool && line_ends $X/net_only.sh $L "it stays while another project uses it"
-    tool net off cluster-map; line_ends $X/factory.sh $L "all out: the factory's file"; [ ! -d $N ] && [ ! -d $M ] && [ ! -f $L.before_net ] && [ ! -f $L.jar_new ] && ok || bad "$t: something is left"
+    tool net off cluster-map; line_ends $X/factory.sh $L "all out: the factory's file"; mode "all out"; [ ! -d $N ] && [ ! -d $M ] && [ ! -f $L.before_net ] && [ ! -f $L.jar_new ] && ok || bad "$t: something is left"
 done < $X/list
 [ $DONE -gt 0 ] && ok || bad "no start scripts"
 # --- what "net on" refuses, on the last one ---------------------------------------------------------------------------------------

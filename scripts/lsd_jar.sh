@@ -107,7 +107,7 @@ net_on()    # <project> <safety_net.sh>
         same "$NEW.net" "$NEW.tmp" || { echo "The new lsd.sh is not right. lsd.sh not changed." >&2; return 1; }
         if ! same "$NEW" "$LSD"; then
             if [ "`net_blocks "$LSD"`" = 0 ]; then cp "$LSD" "$LSD.before_net"; fi
-            chmod 755 "$NEW" 2>/dev/null || true
+            chmod 777 "$NEW" 2>/dev/null || true      # as the factory has it
             mv "$NEW" "$LSD"
         fi
     fi
@@ -131,7 +131,7 @@ net_off()    # <project>
             : > "$NET_DIR/owners/$1"
             echo "The lsd.sh without the safety net is not right. Nothing changed." >&2; return 1
         fi
-        chmod 755 "$NEW" 2>/dev/null || true
+        chmod 777 "$NEW" 2>/dev/null || true
         mv "$NEW" "$LSD"
     fi
     rm -f "$LSD.before_net"
@@ -341,7 +341,7 @@ write_bootprepend()
 swap_in()
 {
     cp "$LSD" "$LSD.before_$TAG"
-    chmod 755 "$NEW" 2>/dev/null || true
+    chmod 777 "$NEW" 2>/dev/null || true      # as the factory has it, in all 68 firmwares we have
     mv "$NEW" "$LSD"
     sync
 }

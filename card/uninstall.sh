@@ -49,7 +49,7 @@ if [ -n "$SRC" ]; then
     cp -p "$SRC" "$B.aabt-new" 2>/dev/null
     S3=`wc -c < "$B.aabt-new" 2>/dev/null | sed 's/ //g'`
     if [ "$S3" != "$BTSTACK_SIZE" ]; then rm -f "$B.aabt-new"; say "Copy failed. btstack left as it is."; exit 1; fi
-    chmod 755 "$B.aabt-new"
+    chmod 777 "$B.aabt-new"      # as the factory has it
     mv "$B.aabt-new" "$B" || { say "Rename failed. btstack left as it is."; exit 1; }
     say "Factory btstack back in place."
 fi
