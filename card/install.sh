@@ -48,7 +48,7 @@ TESTED=no; CP_MENU=
 BAK="$D/backup/btstack.$TRAIN"      # one card may visit several cars
 for f in unit_conf.sh wlaa_unit libaabt_probe.so devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh btstack_wrapper.sh aabt.esd lib_app_mount.sh \
     wlaa_stop.sh switch.sh wifi_mode.sh page.sh page_set.sh hotspot_switch.sh hotspot_radio.sh hotspot_new.sh hotspot_old.sh mib2h-wireless.msd mib2h-wireless.idx \
-    settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh cp/ports.sh; do
+    settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh cp/ports.sh safety_net.sh net_again.sh; do
     if [ ! -f "$D/$f" ]; then say "Missing $D/$f. Nothing changed."; exit 1; fi
 done
 
@@ -118,7 +118,7 @@ put()    # <file on the card> <name on the unit>
 }
 PUT=1
 if ! put "$CONF" unit.conf; then PUT=0; fi
-for f in devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh lib_app_mount.sh wlaa_stop.sh switch.sh wifi_mode.sh page.sh page_set.sh hotspot_switch.sh hotspot_radio.sh hotspot_new.sh hotspot_old.sh libaabt_probe.so; do
+for f in devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh net_again.sh lib_app_mount.sh wlaa_stop.sh switch.sh wifi_mode.sh page.sh page_set.sh hotspot_switch.sh hotspot_radio.sh hotspot_new.sh hotspot_old.sh libaabt_probe.so; do
     if [ $PUT -eq 1 ] && ! put "$D/$f" $f; then PUT=0; fi
 done
 # CarPlay's picture (step 2): only when its programs are on this card, on trains they were made for.
@@ -141,14 +141,21 @@ if [ $PUT -eq 0 ]; then
 fi
 rm -f "$A/off"
 rm -f /mnt/ota/aabt/boots 2>/dev/null      # earlier short starts don't count against this card
-# 3. Green-menu screen, pointing at this card.
+# 3. Green-menu screen, pointing at this card. What it runs from the unit (row 7) stays as it is.
 mkdir -p /mnt/app/eso/hmi/engdefs
-sed "s|\"/[^\"]*/aabt/|\"$D/|" "$D/aabt.esd" > "$E.new" && mv "$E.new" "$E" || say "Green-menu screen not added."
+sed "s|\"/fs/[^\"]*/aabt/|\"$D/|" "$D/aabt.esd" > "$E.new" && mv "$E.new" "$E" || say "Green-menu screen not added."
 # 4. The wrapper last: written beside, checked, then put in place.
 cp "$D/btstack_wrapper.sh" "$B.aabt-new" && chmod 755 "$B.aabt-new" &&
     grep -q "aabt" "$B.aabt-new" && mv "$B.aabt-new" "$B" || {
     undo; say "Wrapper not installed: the factory btstack stays in place."; exit 1; }
 sync
+# The safety net, before anything goes into the menu software: should the menu not come up, the next start leaves the added
+# parts out. Where it doesn't fit, nothing is added there (menu.sh and settings_page.sh ask for it). Every install makes it watch.
+if sh "$D/cp/lsd_jar.sh" net on wireless "$D/safety_net.sh" > /tmp/wcp.net 2>&1 && sh /mnt/app/eso/mib2h/safety_net.sh arm >> /tmp/wcp.net 2>&1; then
+    say "Safety net: on, it watches the next three starts."
+else say "SAFETY NET NOT ON: `sed -n '$p' /tmp/wcp.net`"; say "So nothing new is added to the unit's menu."; fi
+rm -f /tmp/wcp.net
+mount -uw "$APP_MOUNT" 2>/dev/null
 # CarPlay's menu part. On from a first install; and again when CarPlay was on already: it may be a newer one.
 if [ $PICTURE -eq 1 ] && [ $FIRST -eq 1 ]; then
     if sh "$A/switch.sh" cp 1 > /tmp/wcp.first 2>&1; then say "CarPlay: on."; else say "CarPlay stays off: `sed -n 1p /tmp/wcp.first`"; fi

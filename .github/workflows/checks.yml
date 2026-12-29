@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: ["python3 -I wlaa_wifi_test.py", "python3 -I wlaa_hotspot_test.py", "bash wcp_test.sh build/wcp_test", "bash wlaa_test.sh build/wlaa_test", "bash tests/lsd_jar_test.sh"]
+        test: ["python3 -I wlaa_wifi_test.py", "python3 -I wlaa_hotspot_test.py", "bash wcp_test.sh build/wcp_test", "bash wlaa_test.sh build/wlaa_test", "bash tests/lsd_jar_test.sh", "bash tests/safety_net_test.sh"]
     steps:
       - uses: actions/checkout@v4
       # newer kernels place memory where ThreadSanitizer refuses to start

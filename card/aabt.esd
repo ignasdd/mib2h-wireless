@@ -1,6 +1,6 @@
 # Wireless Android Auto and CarPlay (test). The settings page has all of this too, in
 # its section "Wireless"; this menu is for when the page isn't there.
-# install.sh points the paths at the card it runs from.
+# install.sh points the paths at the card it runs from. Row 7 runs from the unit: it has to work without the card.
 screen Wireless Main
 
 script
@@ -26,6 +26,10 @@ script
 script
     value   sys 1 0x0100 "/fs/sda0/aabt/page_switch.sh"
     label   "6. Settings page: on / off"
+
+script
+    value   sys 1 0x0100 "/mnt/app/eso/aabt/net_again.sh"
+    label   "7. After a safety stop: parts on again"
 
 screen WirelessSettings Wireless
 

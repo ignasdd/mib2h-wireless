@@ -4,10 +4,10 @@
 # btstack.aabt-factory beside it. Only the FIRST btstack start of each boot
 # gets the test library: any restart in the same boot (a crash, the
 # launcher's Bluetooth reset) runs the factory program untouched. Also
-# untouched: the off switch, a missing library, a factory file of another size.
+# untouched: the off switch, the safety net's stop, a missing library, a factory file of another size.
 F=/mnt/app/eso/bin/apps/btstack.aabt-factory
 L=/mnt/app/eso/aabt/libaabt_probe.so
-if [ -f /tmp/aabt.started ] || [ -f /mnt/app/eso/aabt/off ] || [ ! -f "$L" ]; then
+if [ -f /tmp/aabt.started ] || [ -f /mnt/app/eso/aabt/off ] || [ -f /mnt/ota/mib2h/failed ] || [ ! -f "$L" ]; then
     exec "$F" "$@"
 fi
 : > /tmp/aabt.started

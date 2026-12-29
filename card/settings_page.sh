@@ -35,11 +35,12 @@ folder()    # the page made for this train
     done
     return 1
 }
-# Backup copies an earlier "off" had to leave, because CarPlay's line was in lsd.sh then too, or was when they were made.
+# Backup copies an earlier "off" had to leave, because CarPlay's line or the safety net was in lsd.sh then too, or was when they were made.
 tidy()
 {
     if [ -d $P ] || [ ! -f $L/lsd.sh.before_MibSettings ]; then return 0; fi
-    if awk 'NR == FNR { if ($0 !~ /jars\/WirelessCarPlay\.jar"$/) a[++n] = $0; next } { if (a[FNR] != $0) d = 1; m = FNR } END { if (d || m != n) exit 1 }' \
+    if awk 'FNR == 1 { f++; s = 0 } /^# mib2h-safety-net begin/ { s = 1 } /^# mib2h-safety-net end/ { s = 0; next } s || /jars\/WirelessCarPlay\.jar"$/ { next }
+        f == 1 { a[++n] = $0; next } { if (a[++m] != $0) d = 1 } END { if (d || m != n) exit 1 }' \
         $L/lsd.sh.before_MibSettings $L/lsd.sh && rw; then
         rm -f $L/lsd.sh.before_MibSettings $L/lsd.sh.mset_old; ro
     fi
@@ -50,6 +51,10 @@ put_on()
     d=`folder`
     if [ -z "$d" ]; then say "Settings page: not made for this firmware ($TRAIN). Use the green menu > Wireless."; return 1; fi
     if [ -d $P ] && [ ! -f $MARK ]; then say "Settings page: already here, from another card. It stays as it is."; return 0; fi
+    # in the start script, and able to write its marks: only then
+    if ! sh "$D/cp/lsd_jar.sh" net loaded || ! sh /mnt/app/eso/mib2h/safety_net.sh arm > /dev/null 2>&1; then
+        say "Settings page: not without the safety net. Use the green menu > Wireless."; return 1
+    fi
     # a train whose firmware we don't have: only when its menu software is as long as the one the page was made for
     PAGE_LSD=
     if [ -f $A/unit.conf ]; then . $A/unit.conf; fi

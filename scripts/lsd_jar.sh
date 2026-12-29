@@ -5,6 +5,9 @@
 #   lsd_jar.sh add    <Name.jar> <source> always copy the jar every time (the package's own jars)
 #   lsd_jar.sh remove <Name.jar>                 take its line out (the jar file stays)
 #   lsd_jar.sh loaded <Name.jar>                 exit 0 if it is on a patch line
+#   lsd_jar.sh net on  <project> <safety_net.sh> put the safety net in, or keep a newer one, and note who uses it
+#   lsd_jar.sh net off <project>                 take it out again, unless another project uses it
+#   lsd_jar.sh net loaded | fits                 exit 0 if it is in | if this lsd.sh starts the menu the way it knows
 #
 # The line is the one the toolbox and the jar projects themselves use:
 #   BOOTCLASSPATH="$BOOTCLASSPATH -Xbootclasspath/p:$BASE_DIR/lsd/jars/<Name.jar>"
@@ -27,6 +30,10 @@
 # "add" puts that line directly before
 #   BOOTCLASSPATH="$BOOTCLASSPATH:$LSD_DIR/lsd.jxe"
 # and "remove" takes exactly that line out again.
+#
+# The safety net (scripts/safety_net.sh) is a block of lines after the first one, for all three layouts: when the
+# menu did not come up, the next start leaves every added part out. It goes in before the first part and out after
+# the last one, and "add" makes it watch the next three starts.
 PATH=/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/sbin:/mnt/app/armle/usr/bin:/mnt/app/armle/usr/sbin:$PATH
 export PATH
 set -eu
@@ -44,8 +51,106 @@ NAME=${2:-}
 SRC=${3:-}
 MODE=${4:-}
 WRITABLE=0
-finish() { if [ "$WRITABLE" -eq 1 ]; then rm -f "$NEW" 2>/dev/null || true; app_ro; fi; }
+finish() { if [ "$WRITABLE" -eq 1 ]; then rm -f "$NEW" "$NEW.tmp" "$NEW.net" 2>/dev/null || true; app_ro; fi; }
 trap finish 0 1 2 15
+
+NET_DIR=$APP/eso/mib2h
+NET=$NET_DIR/safety_net.sh
+MARKS=/mnt/ota/mib2h
+if [ -n "${LSD_JAR_TEST_APP:-}" ]; then MARKS=$APP/marks; fi
+# lsd.sh without the net's lines, and how many whole blocks of them it has: 0, 1, or bad
+net_strip() { awk '/^# mib2h-safety-net begin/ { s = 1 } !s { print } /^# mib2h-safety-net end/ { s = 0 }' "$1"; }
+net_blocks()
+{
+    awk '/^# mib2h-safety-net begin/ { if (b != e) bad = 1; b++ } /^# mib2h-safety-net end/ { e++; if (b != e) bad = 1 }
+        END { if (bad || b != e || b > 1) print "bad"; else print b + 0 }' "$1"
+}
+net_loaded() { [ -r "$NET" ] && [ "`net_blocks "$LSD"`" = 1 ]; }
+# The menu is started by the program "on" and in the background, as in all 53 factory scripts we have, and nothing
+# else in there starts it or is called "on". Reads lsd.sh without the net's lines.
+net_fits()
+{
+    awk '
+        /^[ \t]*#/ { next }
+        /^[ \t]*(function[ \t]+)?on[ \t]*\(\)/ { bad = 1 }
+        /J9="/ { on = index($0, "J9=\"on ") > 0; next }
+        /^[ \t]*\$J9[ \t]/ { n++; if (!on || $NF != "&") bad = 1; next }
+        /^[ \t]*on[ \t].*\/j9[ \t]/ { n++; if ($NF != "&") bad = 1; next }
+        /\/j9[ \t]/ { bad = 1 }
+        END { exit (n > 0 && !bad) ? 0 : 1 }'
+}
+same() { [ "`wc -c < "$1"`" -eq "`wc -c < "$2"`" ] && awk 'FNR == 1 { f++ } f == 1 { a[++n] = $0; next } { if ((a[++m] "") != ($0 "")) d = 1 } END { exit (d || m != n) ? 1 : 0 }' "$1" "$2"; }
+net_on()    # <project> <safety_net.sh>
+{
+    if [ ! -r "$2" ] || ! sh -n "$2" 2>/dev/null; then echo "The safety net's file is missing or damaged. Nothing changed." >&2; return 1; fi
+    if [ "`net_blocks "$LSD"`" = bad ]; then echo "The safety net's lines in lsd.sh are damaged. Nothing changed." >&2; return 1; fi
+    if ! net_strip "$LSD" | net_fits; then echo "This unit starts its menu in a way the safety net does not know. Nothing changed." >&2; return 1; fi
+    app_rw; WRITABLE=1
+    mkdir -p "$NET_DIR/owners"
+    HAVE=0
+    if net_loaded; then HAVE=`sh "$NET" version 2>/dev/null` || HAVE=0; fi
+    case "$HAVE" in ''|*[!0-9]*) HAVE=0 ;; esac
+    if [ "$HAVE" -le "`sh "$2" version`" ]; then
+        cp "$2" "$NET.new"
+        same "$2" "$NET.new" || { rm -f "$NET.new"; echo "Copying the safety net failed. lsd.sh not changed." >&2; return 1; }
+        chmod 755 "$NET.new" 2>/dev/null || true
+        mv "$NET.new" "$NET"
+        sh "$NET" block > "$NEW.net"
+        net_strip "$LSD" > "$NEW.tmp"
+        { sed 1q "$NEW.tmp"; cat "$NEW.net"; sed 1d "$NEW.tmp"; } > "$NEW"
+        # whole, one block, readable for the shell, and the rest as it was
+        if [ "`net_blocks "$NEW.net"`" != 1 ] || [ "`net_blocks "$NEW"`" != 1 ] || ! sh -n "$NEW" 2>/dev/null ||
+           [ "`wc -c < "$NEW"`" -ne `expr \`wc -c < "$NEW.tmp"\` + \`wc -c < "$NEW.net"\`` ]; then
+            echo "The new lsd.sh is not right. lsd.sh not changed." >&2; return 1
+        fi
+        net_strip "$NEW" > "$NEW.net"
+        same "$NEW.net" "$NEW.tmp" || { echo "The new lsd.sh is not right. lsd.sh not changed." >&2; return 1; }
+        if ! same "$NEW" "$LSD"; then
+            if [ "`net_blocks "$LSD"`" = 0 ]; then cp "$LSD" "$LSD.before_net"; fi
+            chmod 755 "$NEW" 2>/dev/null || true
+            mv "$NEW" "$LSD"
+        fi
+    fi
+    : > "$NET_DIR/owners/$1"
+    sync
+    echo "The safety net is in the unit's start script."
+}
+net_off()    # <project>
+{
+    N=`net_blocks "$LSD"`
+    if [ "$N" = bad ]; then echo "The safety net's lines in lsd.sh are damaged. Nothing changed." >&2; return 1; fi
+    if [ "$N" = 0 ] && [ ! -d "$NET_DIR" ]; then echo "The safety net is not on this unit."; return 0; fi
+    app_rw; WRITABLE=1
+    rm -f "$NET_DIR/owners/$1"
+    for f in "$NET_DIR"/owners/*; do
+        if [ -f "$f" ]; then sync; echo "The safety net stays: ${f##*/} uses it too."; return 0; fi
+    done
+    if [ "$N" = 1 ]; then
+        net_strip "$LSD" > "$NEW"
+        if [ "`net_blocks "$NEW"`" != 0 ] || [ "`wc -l < "$NEW"`" -lt 50 ] || ! grep -q 'jxe' "$NEW" || ! sh -n "$NEW" 2>/dev/null; then
+            : > "$NET_DIR/owners/$1"
+            echo "The lsd.sh without the safety net is not right. Nothing changed." >&2; return 1
+        fi
+        chmod 755 "$NEW" 2>/dev/null || true
+        mv "$NEW" "$LSD"
+    fi
+    rm -f "$LSD.before_net"
+    rm -rf "$NET_DIR" "$MARKS"
+    sync
+    echo "The safety net is taken out."
+}
+if [ "$ACTION" = net ]; then
+    [ -r "$LSD" ] || { echo "Missing $LSD" >&2; exit 1; }
+    case "$NAME:$SRC" in
+        on:*[!a-z0-9-]*|off:*[!a-z0-9-]*|on:|off:) echo "usage: $0 net on|off <project> [safety_net.sh]" >&2; exit 2 ;;
+        on:*)     net_on "$SRC" "$MODE" || exit 1 ;;
+        off:*)    net_off "$SRC" || exit 1 ;;
+        loaded:*) net_loaded || exit 1 ;;
+        fits:*)   [ "`net_blocks "$LSD"`" != bad ] && net_strip "$LSD" | net_fits || exit 1 ;;
+        *) echo "usage: $0 net on|off|loaded|fits" >&2; exit 2 ;;
+    esac
+    exit 0
+fi
 
 case "$NAME" in
     *.jar) ;;
@@ -366,6 +471,7 @@ case "$ACTION" in
         # The package's own jars ("always") are copied at every install, with
         # no backup: a change that keeps a jar's size (a constant, a number)
         # would otherwise never reach the car, as a touchpad cursor fix did not.
+        if net_loaded && [ -z "${LSD_JAR_TEST_APP:-}" ]; then sh "$NET" arm || true; fi
         ALWAYS=0
         if [ "$MODE" = always ]; then ALWAYS=1; fi
         if [ -n "$SRC" ] && [ -r "$SRC" ] && { [ ! -r "$JAR" ] || [ "$ALWAYS" -eq 1 ] || [ "`wc -c < "$SRC"`" != "`wc -c < "$JAR"`" ]; }; then

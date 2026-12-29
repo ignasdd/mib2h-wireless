@@ -43,12 +43,19 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
 12. `sh tests/guards.sh` (rules, three script linters, their own tests) and `tools/exe_check.py` (every compiled
     program: right processor and loader, only libraries and names the units have, no stray exports, no private path)
     run in every build; GitHub runs the guards and the host tests on each pull request. `tools/unit_shell_lint.py`
-    and `tools/check_scripts.py` are the same file in mib-cluster-map, mib-settings and here: change all three. `scripts/lsd_jar.sh` and its test are the same file in
-    mib-cluster-map and here.
-13. `lsd.sh` starts the unit's screen. Only `scripts/lsd_jar.sh` may change it (called by `card/cp/menu.sh`), only on trains whose
-    `card/units/` file has `CP_MENU` and `LSD_SIZE`, and taking the line out must give the file back byte for byte.
+    and `tools/check_scripts.py` are the same file in mib-cluster-map, mib-settings and here: change all three.
+    `scripts/lsd_jar.sh`, `scripts/safety_net.sh` and their tests are the same file in mib-cluster-map and here.
+13. `lsd.sh` starts the unit's screen. Only `scripts/lsd_jar.sh` may change it. The safety net goes in wherever it fits (rule 15);
+    a jar (`card/cp/menu.sh`) only on trains whose `card/units/` file has `CP_MENU` and `LSD_SIZE`. Taking either out must give
+    the file back byte for byte.
     What runs in the menu software looks for a phone at most every 2 seconds.
 14. The settings page comes from mib2h-settings: only the builds in `page/PINS` go on a card (`PAGES=<folder> bash build.sh`), none of them in this repository. Its own
     installer checks and writes. A page from another card is never changed or removed, and ours stays while another mod uses it.
+15. Nothing goes into the menu software without the safety net (`scripts/safety_net.sh`): in `install.sh` it comes before the first
+    part, in `uninstall.sh` it goes after the last one, and where it doesn't fit or can't write its marks nothing is added. When
+    the menu does not come up, the next start leaves out every added part, whoever added it. Installing or switching on a part
+    makes it watch the next three starts. Switching the parts on again has to work without the card. The words it looks for in the
+    unit's log, its times and its lines in `lsd.sh` come from firmware and car logs: change one only with
+    `tests/safety_net_test.sh` run over the real start scripts. It is the same file in mib-cluster-map and here.
 
 Every new rule or guard goes in here as well, and in the pull request template.

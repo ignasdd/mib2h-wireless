@@ -13,6 +13,7 @@ SO=/tmp/devu-wlaa.so
 if [ ! -f $A/unit.conf ] || [ ! -f $A/devu-wlaa.so ]; then echo "Not installed: use Install first, then restart."; exit 1; fi
 . $A/unit.conf
 if [ -f $A/off ]; then echo "Everything is switched off (menu: Everything here), then restart."; exit 1; fi
+if [ -f /mnt/ota/mib2h/failed ]; then echo "SWITCHED OFF by the safety net: `cat /mnt/ota/mib2h/failed`. Green menu > Wireless > 7 switches it on again, then restart."; exit 1; fi
 if [ ! -f /tmp/aabt.started ]; then echo "Installed, but not running yet: restart the unit first."; exit 1; fi
 if [ -f $A/aa_off ] && [ ! -f $A/cp_on ]; then echo "Android Auto and CarPlay are both switched off."; exit 1; fi
 

@@ -69,6 +69,12 @@ if ! sh "$D/cp/ports.sh" close > /tmp/wcp.ports 2>&1; then PORTS_LEFT=1; fi
 if [ -s /tmp/wcp.ports ]; then say "`cat /tmp/wcp.ports`"; fi
 PAGE_LEFT=0
 if ! sh "$D/settings_page.sh" drop; then PAGE_LEFT=1; fi
+# The safety net last, when nothing of ours is in the menu software any more. It stays while another project uses it.
+NET_LEFT=0
+if [ -f "$D/cp/lsd_jar.sh" ] && [ $PAGE_LEFT -eq 0 ]; then
+    if ! sh "$D/cp/lsd_jar.sh" net off wireless > /tmp/wcp.net 2>&1; then NET_LEFT=1; fi
+    say "`sed -n '$p' /tmp/wcp.net`"; rm -f /tmp/wcp.net
+fi
 if ! mount -uw "$APP_MOUNT" 2>/dev/null; then say "Cannot remount $APP_MOUNT read-write. Uninstall again."; exit 1; fi
 rm -f "$FAC"
 rm -rf /mnt/app/eso/aabt /mnt/ota/aabt
@@ -77,6 +83,7 @@ sync
 if [ $PAGE_LEFT -eq 1 ]; then say "THE SETTINGS PAGE IS STILL THERE: uninstall again with the card it came from. The rest is removed."; exit 1; fi
 if [ $DIRECT_LEFT -eq 1 ]; then say "THE DIRECT WAY IS STILL THERE: uninstall again with this card. The rest is removed."; fi
 if [ $PORTS_LEFT -eq 1 ]; then say "OUR LINE IS STILL IN THE CAR'S FIREWALL: restart the unit and uninstall again. The rest is removed."; fi
-if [ $DIRECT_LEFT$PORTS_LEFT != 00 ]; then exit 1; fi
+if [ $NET_LEFT -eq 1 ]; then say "THE SAFETY NET'S LINES ARE STILL IN lsd.sh: they do no harm. Uninstall again with this card. The rest is removed."; fi
+if [ $DIRECT_LEFT$PORTS_LEFT$NET_LEFT != 000 ]; then exit 1; fi
 say "Test removed. Restart the unit. The backup stays on the card: $D/backup/btstack"
 exit 0

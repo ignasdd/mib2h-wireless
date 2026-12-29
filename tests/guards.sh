@@ -117,6 +117,19 @@ done
 # rule 14: the settings page goes in by its own installer, in the builds page/PINS names, and a page of another card stays
 [ "$(grep -cE '^[0-9a-f]{64}  (vw|audi|audi-old|porsche)/MibSettings[a-z0-9-]*\.jar$' page/PINS)" = "$(grep -vc '^#' page/PINS)" ] || bad "page/PINS (rule 14)"
 grep -q 'if \[ -d $P \] && \[ ! -f $MARK \]' card/settings_page.sh && grep -q 'page/PINS' build.sh || bad "the page's checks are gone (rule 14)"
+# rule 15: nothing goes into the menu software before the safety net, nor without it, and it goes out last. Its lines in lsd.sh
+# hold none of the texts by which lsd_jar.sh and the settings page's installers tell the start scripts apart
+at() { grep -n -F "$2" "$1" | sed -n '1s/:.*//p'; }
+A1=$(at card/install.sh 'net on wireless'); A2=$(at card/install.sh 'switch.sh" cp 1'); A3=$(at card/install.sh 'settings_page.sh" auto')
+[ "${A1:-0}" -gt 0 ] && [ "$A1" -lt "${A2:-0}" ] && [ "$A1" -lt "${A3:-0}" ] || bad "install.sh: the safety net comes first (rule 15)"
+A1=$(at card/uninstall.sh 'net off wireless'); A2=$(at card/uninstall.sh 'cp/menu.sh" off'); A3=$(at card/uninstall.sh 'settings_page.sh" drop')
+[ "${A2:-0}" -gt 0 ] && [ "${A3:-0}" -gt 0 ] && [ "${A1:-0}" -gt "$A2" ] && [ "$A1" -gt "$A3" ] || bad "uninstall.sh: the safety net goes last (rule 15)"
+grep -q 'lsd_jar.sh" net loaded || ! sh .*/safety_net.sh arm' card/cp/menu.sh && grep -q 'lsd_jar.sh" net loaded || ! sh .*/safety_net.sh arm' card/settings_page.sh || bad "a part goes into the menu without asking for the safety net (rule 15)"
+sh scripts/safety_net.sh block | grep -E '^\$J9 |-Xbootclasspath/p:|find \$BASE_DIR/lsd/jars|Xbootclasspath:\$BOOTCLASSPATH|mib-settings' && bad "the safety net's lines would be taken for something else (rule 15)"
+sh scripts/safety_net.sh block | sh -n || bad "the safety net's lines (rule 15)"
+grep -q '"/mnt/app/eso/aabt/net_again.sh"' card/aabt.esd && grep -q '^for f in devu-wlaa.so .* net_again.sh ' card/install.sh ||
+    bad "\"parts on again\" has to work without the card: install.sh puts it on the unit, the green menu runs it from there (rule 15)"
+grep -q 'exec command on "\$@"' scripts/safety_net.sh || bad "the safety net calls itself for ever without \"command\" (rule 15)"
 # rule 2: Android Auto, CarPlay and start by itself on after a first install; one place decides which phone was first
 grep -q '^if \[ $PUT -eq 1 \] && \[ $FIRST -eq 1 \]; then : > "$A/autostart"' card/install.sh || bad "a first install switches start by itself on, a later one keeps the choice (rule 2)"
 grep -q '> "$A/aa_off"' card/install.sh && bad "a first install leaves Android Auto on (rule 2)"

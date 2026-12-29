@@ -40,6 +40,10 @@ case "$1" in
         if [ -z "$CP_MENU" ] || [ ! -f "$H/menu.jar" ]; then no "CarPlay's menu part is not made for this train."; fi
         SZ=`ls -l /ifs/lsd.jxe 2>/dev/null | awk '{ print $5 }'`
         if [ "$SZ" != "$LSD_SIZE" ]; then no "The unit's menu software is ${SZ:-?} bytes, not the $LSD_SIZE of this train. Nothing changed."; fi
+        # in the start script, and able to write its marks: only then
+        if ! sh "$H/lsd_jar.sh" net loaded || ! sh /mnt/app/eso/mib2h/safety_net.sh arm > /dev/null 2>&1; then
+            no "Not without the safety net: use Install again. Nothing changed."
+        fi
         FREE=`free $APP`
         if [ $FREE -lt 1024 ]; then no "Less than 1 MB free on $APP. Nothing changed."; fi
         # its own switches, so the first tests write as little as possible: no list of phones is touched, its own

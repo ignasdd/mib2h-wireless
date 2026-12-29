@@ -4,6 +4,7 @@
 > - Wireless Android Auto has run in **three cars**, all VW: `P4521` (a Golf), `K4525` and `K3342`. Wireless CarPlay has run in one of them, the `K4525`. Everything else was only checked on a computer.
 > - It changes the unit's Bluetooth start, and by default adds a settings page to its menu software. If the menu software doesn't come up afterwards,
 >   the unit's own menus can't undo it. **Have working SSH access to the unit before you install.** Without SSH, wait for a release that has been in more cars.
+>   A [safety net](#if-the-menu-does-not-come-up) for this is built in, but it has only been tried on an emulated unit, not in a car.
 > - Everything can be undone with the same card. **Keep the card**, it holds the backup.
 > - Test while parked. You do this at your own risk.
 
@@ -20,7 +21,7 @@ No dongle: it uses the car's own Bluetooth and hotspot. It works beside
 
 [Where it stands](#where-it-stands) · [Which cars](#which-cars) · [Install and first start](#install-and-first-start) ·
 [Known problems](#known-problems) · [Settings](#settings) · [The hotspot](#the-hotspot) · [How it works](#how-it-works) ·
-[Reading the log](#reading-the-log) · [Undo](#undo)
+[If the menu does not come up](#if-the-menu-does-not-come-up) · [Reading the log](#reading-the-log) · [Undo](#undo)
 
 ## Where it stands
 
@@ -220,6 +221,22 @@ What keeps it safe:
   uninstall, which takes out just that line; the files are backed up to the card first. It counts after a restart.
 - The hotspot's name and password are never logged.
 
+## If the menu does not come up
+
+The card adds parts to the unit's menu software. If the menu doesn't come up with them, the next start leaves them out and the menu is back:
+
+1. The screen stays black, or on the logo. **Wait two minutes.**
+2. Hold the power button until the unit restarts (about 10 seconds). Left alone, it restarts by itself after a few minutes.
+3. The menu comes up as the factory made it, and Bluetooth runs the factory program.
+4. Green menu > Wireless > "Status" says why. Row 7, "After a safety stop: parts on again", switches the parts on again; "5. Uninstall" removes them.
+
+- It watches the first three starts after each install, and after a part is switched on. Later starts are not watched.
+- It leaves out **every** added part, also those of mib2h-cluster-map and other projects, because it can't tell which one is at fault.
+- While the unit shows its update screen, added parts are always left out.
+- The install puts it into the unit's `lsd.sh` before anything else. Where it doesn't fit, nothing is added to the menu. It fits the start scripts of all 53 firmwares we could check.
+- **It does not catch** a menu that comes up but misbehaves, or a fault that only shows once a phone is connected.
+- **State:** checked with those 53 start scripts and on an emulated `K3342`. Not in a car yet.
+
 ## Reading the log
 
 Bluetooth half, `aabt.log`:
@@ -263,7 +280,7 @@ USB half, `wlaa_tmp.log`:
 Green menu > Wireless > "5. Uninstall" with the card in, then restart the unit. To keep it installed but unused: WirelessSettings >
 "9. Everything here: off / on", then restart.
 
-Without the menu: move `UNINSTALL.txt` from its folder up into `aabt/`, rename
+Without the menu (made for that, but not tried in a car yet): move `UNINSTALL.txt` from its folder up into `aabt/`, rename
 `_Swdlautorun.txt` back to `Swdlautorun.txt` and put the card in.
 
 ## For developers
