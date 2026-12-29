@@ -1,0 +1,67 @@
+name: 'Test report or question'
+description: 'It works, or it doesn''t: both help.'
+labels: ['test-report']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in your own language if that is easier. One car per report.
+
+        **Please don't post logs, or your hotspot's name or password, here.** Email logs to RS3WGN@gmail.com.
+
+        Units whose train starts with `MST2_` or `MHI2Q_`, MIB3 and MH2P are not supported.
+  - type: input
+    id: train
+    attributes:
+      label: 'Firmware train'
+      description: 'Ignore a _1 or _2 at the end. [How to find your train](https://github.com/mib2h/mib2h-cluster-map/blob/main/docs/FAQ.md#find-train)'
+      placeholder: 'MHI2_ER_VWG13_P4521'
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: 'Car and year'
+      placeholder: 'VW Golf GTE, 2019'
+    validations:
+      required: true
+  - type: dropdown
+    id: phone
+    attributes:
+      label: 'Phone'
+      options:
+        - 'Android Auto'
+        - 'CarPlay'
+        - 'Both'
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 'Test build'
+      placeholder: 'v0.1.0-test4'
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: 'What happened'
+      options:
+        - 'It works'
+        - 'It doesn''t start by itself'
+        - 'It connects, then drops'
+        - 'It never connects'
+        - 'Connected, but no map in the cockpit'
+        - 'Install or uninstall'
+        - 'The settings page'
+        - 'My car isn''t on the list, or a question'
+        - 'Something else'
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 'What you did, and what you saw'
+      description: 'Step by step. Had the car been asleep? Was the phone used with a cable before? Is the cluster map installed too? Photos go in here, logs by email.'
+    validations:
+      required: true
