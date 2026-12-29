@@ -396,7 +396,7 @@ boot; [ -f /tmp/mnt_args ] && grep -q '^started by itself' /tmp/wlaa.boot && [ "
 [ `grep -c '^radio' /tmp/hs_calls` -eq 1 ] && [ `grep -c '^find' /tmp/hs_calls` -eq 1 ] && ok || { bad "boot start: password first, channel looked at once"; cat /tmp/hs_calls; }
 $B > /tmp/o1 2>&1; sleep 1; [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "second btstack start in a boot starts nothing"
 mkdir -p /dev/ooc; echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && grep -q 'mode swdl' /tmp/wlaa.boot && ok || bad "boot in update mode"
-echo normal > /dev/ooc/startup; AABT_PROVEN=20
+echo normal > /dev/ooc/startup; AABT_PROVEN=20; AABT_QUIET=99; export AABT_QUIET
 boot; boot; boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "three short starts counted"
 boot; [ ! -f /tmp/mnt_args ] && grep -q 'NOT STARTED this time' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 2 ] && ok || { bad "guard after three"; cat /tmp/wlaa.boot; }
 boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || { bad "the start after that tries again"; cat /tmp/wlaa.boot; }
@@ -405,7 +405,13 @@ sleep 20     # the earlier rounds put the count back to 0, as a unit that keeps 
 AABT_PROVEN=60; AABT_RUNS=0; export AABT_RUNS; echo 2 > /mnt/ota/aabt/boots; boot; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "counted before it runs"
 : > /tmp/wlaa.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "Android Auto runs: a good start, also on a short trip"
 echo 2 > /mnt/ota/aabt/boots; boot; mkdir -p /ramdisk/wlcp/hmi; echo state=up > /ramdisk/wlcp/hmi/session; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "CarPlay runs: a good start too"; rm -f /ramdisk/wlcp/hmi/session
-AABT_PROVEN=0; echo 3 > /mnt/ota/aabt/boots; sh $D/boot_switch.sh > /dev/null; sh $D/boot_switch.sh > /dev/null; boot; [ -f /tmp/mnt_args ] && ok || bad "off and on tries again"
+# a hybrid that charges wakes the unit with nobody in the car (issue 12): no phone, no failed start
+AABT_PROVEN=40; AABT_QUIET=5; echo 2 > /mnt/ota/aabt/boots; boot; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "parked: counted before it runs"
+sleep 5; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "parked: a wake without a phone is not a failed start"
+: > /tmp/wlaa.phone; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "a phone came: counted until Android Auto runs"
+: > /tmp/wlaa.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || bad "a phone came and Android Auto runs"; rm -f /tmp/wlaa.phone /tmp/wlaa.active
+echo 2 > /mnt/ota/aabt/boots; boot; : > /tmp/wcp.active; sleep 6; [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "an iPhone came: still counted"; rm -f /tmp/wcp.active; sleep 5
+AABT_QUIET=99; AABT_PROVEN=0; echo 3 > /mnt/ota/aabt/boots; sh $D/boot_switch.sh > /dev/null; sh $D/boot_switch.sh > /dev/null; boot; [ -f /tmp/mnt_args ] && ok || bad "off and on tries again"
 : > $A/off; boot; [ ! -f /tmp/mnt_args ] && ok || bad "boot with the test off"; rm -f $A/off
 rm -rf /mnt/ota/aabt; : > /mnt/ota/aabt; boot; [ ! -f /tmp/mnt_args ] && grep -q 'cannot keep count' /tmp/wlaa.boot && ok || bad "no count, no start"; rm -f /mnt/ota/aabt
 boot; [ -f /mnt/ota/aabt/boots ] && ok || bad "count folder"
