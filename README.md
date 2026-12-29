@@ -35,9 +35,9 @@ State 2026-12-29. "Golf" is `MHI2_ER_VWG13_P4521`.
 | Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back. Not always in a plug-in hybrid: charging wakes the unit, and every wake counted as a failed start ([issue 12](https://github.com/mib2h/mib2h-wireless/issues/12)). Fixed in test5, no car yet |
 | Coming back after a drop while the unit stays on | not reliable: see [Known problems](#known-problems) |
 | The factory menu forgetting a phone after one failed start, or staying on "connecting" (cable and wireless) | a separate test, [reconnect](reconnect/README.txt), only for `ER_VWG13_P4521` with `MU1367`, not on the wireless card. Tested on a computer, **no car yet** |
-| Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start. Up to test2 it could come back on during a session (found in a Passat, [issue 11](https://github.com/mib2h/mib2h-wireless/issues/11)); fixed, not car-tested |
+| Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start. Up to test2 it could come back on during a session (found in a Passat, [issue 11](https://github.com/mib2h/mib2h-wireless/issues/11)); fixed, and it held for a two-hour drive in the same car |
 | New hotspot name and password, channel and width | built, not proven in a car |
-| VW `K3342` | **works in a Passat** (frekbou, 2026-12-28, parked): Android Auto with picture, sound, touch, calls and the cockpit map, and it starts by itself |
+| VW `K3342` | **works in a Passat** (frekbou, 2026-12-28): Android Auto with picture, sound, touch, calls and the cockpit map; it starts by itself, also after standing for hours. On a two-hour drive the phone reconnected twice, within 5 and 10 seconds, most likely when the engine was switched off and on; YouTube stuttered a little |
 | VW `K4525` | **works** (tulio150, 2026-12-28): Android Auto and CarPlay. Everything used here is the same as in the Golf's firmware |
 | 52 other trains | prepared from their firmware, no car yet |
 | Any other `MHI2_` firmware | new in test5: before it changes anything, the card compares the unit's own programs with the ones we know. The same: it installs Android Auto. Not the same: it changes nothing and says what differs. It gives the right answer for all 69 firmwares we have here, **no car yet** |
@@ -214,7 +214,7 @@ What keeps it safe:
 - The library checks every address it uses, and does nothing on any other `btstack`.
 - After three starts without Android Auto it stops until the next restart. Stop only unplugs the virtual phone; the driver is never unloaded from the running unit.
 - Android Auto changes no firewall rule. It listens on a port the firewall already allows from the hotspot: 7501 on 11 of the VW, Skoda and
-  SEAT trains, 49152 on the other 43 (`AP_PORT` in `card/units/`).
+  SEAT trains, 49152 on the other 44 (`AP_PORT` in `card/units/`).
 - **CarPlay needs five ports more, TCP 7510 to 7514.** On its 18 trains the install adds one line for them to each of the car's four firewall
   files, the way the unit's own features have theirs. Only devices on the car's own hotspot get through. The line stays until you
   uninstall, which takes out just that line; the files are backed up to the card first. It counts after a restart.
