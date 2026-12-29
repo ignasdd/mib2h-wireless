@@ -34,6 +34,7 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
 ## Privacy and what stays out
 8. The hotspot's name and password are never logged, and shown only on the unit's own screen. No VIN, phone name,
    MAC or serial number in the repository, issues or logs. `status.sh` takes phone names and the hotspot's name and address out of what it copies.
+   The only Telegram links in here are the public channel and chat.
 9. No firmware files, unit programs or logs from cars. Addresses and sizes as facts are fine.
 10. No activation of Android Auto or CarPlay, no activation codes, no software Apple identity.
 11. Code only from projects with a licence that fits GPL-3.0, credited in the file and in `REFERENCES.md`.

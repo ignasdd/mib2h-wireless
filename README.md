@@ -11,6 +11,9 @@
 MIB1, MIB2 Standard, MIB3 or `MHI2Q_`. It activates nothing: Android Auto or CarPlay must already
 work with a cable.
 
+**News and test builds:** [Telegram channel](https://t.me/mib2h) · **Talk:** [Telegram chat](https://t.me/MIB2Htalk) ·
+**Faults:** [issues](https://github.com/mib2h/mib2h-wireless/issues), so they don't get lost
+
 No dongle: it uses the car's own Bluetooth and hotspot. It works beside
 [mib2h-cluster-map](https://github.com/mib2h/mib2h-cluster-map) or without it, and adds a section to the shared page of
 [mib2h-settings](https://github.com/mib2h/mib2h-settings).

@@ -72,7 +72,9 @@ grep -q 'umask 077' card/cp/start.sh || bad "CarPlay's settings hold the passwor
 # privacy and what stays out (rules 8, 9)
 if git rev-parse --git-dir > /dev/null 2>&1; then
     git ls-files | grep -E '\.(jar|class|jxe|so|mcf|zip|log|img|pcapng?)$|(^|/)(build|dist|unit_dump|firmware|logs)/' && bad "build output, firmware or a log in git (rule 9)"
-    git grep -nIE '/(Users|Volumes)/[A-Za-z]|t\.me/|BEGIN [A-Z ]*PRIVATE KEY|\bWVW[A-Z0-9]{14}\b' -- . ':!tests' ':!tools/exe_check.py' && bad "a private path, link, key or VIN in git (rule 8)"
+    # Telegram: our public channel and chat are fine, any other link may be the private group's invite
+    P='/(Users|Volumes)/[A-Za-z]|t\.me/|BEGIN [A-Z ]*PRIVATE KEY|(^|[^A-Za-z0-9])WVW[A-Z0-9]{14}([^A-Za-z0-9]|$)'
+    git grep -nIE "$P" -- . ':!tests' ':!tools/exe_check.py' | sed -E 's#t\.me/(mib2h|MIB2Htalk)([^A-Za-z0-9_+/]|$)#\2#g' | grep -E "$P" && bad "a private path, link, key or VIN in git (rule 8)"
 fi
 
 # rule 3: a train is offered only with a complete file. No car has run it unless the file says so.
