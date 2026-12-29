@@ -1,4 +1,5 @@
-<!-- Please open it against next: main only gets what has worked in cars. -->
+<!-- Please open it against next, not main: main only gets what has worked in cars.
+Already started on it for main? That's fine, leave it there. -->
 
 **What it does, and for which trains:**
 

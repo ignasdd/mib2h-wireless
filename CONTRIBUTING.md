@@ -1,7 +1,8 @@
 # Rules
 
-Work in your own fork and open the pull request against `next`. Everything new is tested there, and the test
-builds come from it. It goes to `main` once it has worked in cars.
+Work in your own fork and open the pull request **against `next`**. GitHub suggests `main`, so please change that.
+Already working on something for `main`? That's fine, send it there. Everything new is tested on `next`, and the
+test builds come from it. It goes to `main` once it has worked in three cars.
 
 ## Build and test
 `bash build.sh` makes `dist/aabt-step2b.zip` and runs every test (host, address and thread checkers, card tests in
