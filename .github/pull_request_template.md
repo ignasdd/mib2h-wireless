@@ -1,3 +1,5 @@
+<!-- Please open it against next: main only gets what has worked in cars. -->
+
 **What it does, and for which trains:**
 
 **Tested on:** firmware train (`MHI2_...`), phone, what you did in the car, and the log lines that show it (no names, numbers, addresses).

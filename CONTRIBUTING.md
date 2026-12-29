@@ -1,5 +1,8 @@
 # Rules
 
+Work in your own fork and open the pull request against `next`. Everything new is tested there, and the test
+builds come from it. It goes to `main` once it has worked in cars.
+
 ## Build and test
 `bash build.sh` makes `dist/aabt-step2b.zip` and runs every test (host, address and thread checkers, card tests in
 the unit simulator). It needs Docker with two images:
