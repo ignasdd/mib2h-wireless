@@ -9,17 +9,30 @@ D=$CARD/aabt
 E=/mnt/app/eso/hmi/engdefs/aabt.esd
 # Switched off, so the update doesn't start again at the restart.
 if [ -f "$CARD/Swdlautorun.txt" ]; then mv "$CARD/Swdlautorun.txt" "$CARD/_Swdlautorun.txt"; fi
-UN=
+UN=; CHECK=
 for f in "$D"/*; do
     case "${f##*/}" in
         *.sh) ;;
         [Uu][Nn][Ii][Nn][Ss][Tt][Aa][Ll][Ll]|[Uu][Nn][Ii][Nn][Ss][Tt][Aa][Ll][Ll].*) UN=1 ;;
+        CHECK|CHECK.*|[Cc]heck|[Cc]heck.*) CHECK=1 ;;
     esac
 done
 {
     echo "AA Bluetooth test, card update (card=$CARD)"
     if [ -n "$UN" ]; then
         sh "$D/uninstall.sh"
+    elif [ -n "$CHECK" ]; then
+        # Only: could this card be used here? Nothing is installed. The menu screen the update copied goes again.
+        . "$D/unit_conf.sh"
+        KNOWN=$CONF
+        unit_ask; YES=$?
+        echo "Unit: $TRAIN"
+        if [ $YES -eq 0 ]; then echo "CHECK: YES. Its own programs are the ones we know: this card can be used here."
+        else echo "CHECK: NO. This card would change nothing here. What is different:"; fi
+        cat "$D/unit_check.txt"
+        if [ -z "$KNOWN" ]; then echo "We don't have this firmware: please send us this file, nothing private is in it."; fi
+        if [ ! -f /mnt/app/eso/aabt/unit.conf ] && [ -f "$E" ] && mount -uw /mnt/app 2>/dev/null; then rm -f "$E"; sync; mount -ur /mnt/app 2>/dev/null; fi
+        echo "Nothing was installed. To install, move CHECK.txt back into its folder and update again."
     else
         # The same install as in the menu, with all its checks. It also writes the menu
         # screen, so it does not matter whether the update copied that.

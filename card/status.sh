@@ -28,6 +28,10 @@ if [ -f $A/unit.conf ]; then
     echo "train: $TRAIN, run in a car before: ${TESTED:-no}"
     echo "Android Auto: `if [ -f $A/aa_off ]; then echo off; else echo on; fi`, CarPlay: `if [ -f $A/cp_on ]; then echo on; else echo off; fi`, start by itself: `if [ -f $A/autostart ]; then echo on; else echo off; fi`"
 fi
+if [ -f "$D/wlaa_unit" ]; then      # the check for units we have no firmware of (unit_conf.sh), tried on every unit: it only reads
+    "$D/wlaa_unit" "${TRAIN:-none}" < /dev/null > "$D/unit_check.txt" 2>/dev/null
+    echo "unit check ($?): `sed -n 1p "$D/unit_check.txt" 2>/dev/null`"
+fi
 P=/mnt/app/eso/hmi/lsd/mibsettings
 S="not on this unit"
 if [ -d $P ]; then S="from another card"; fi

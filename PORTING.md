@@ -1,7 +1,7 @@
 # Wireless on other trains, and CarPlay
 
-What is common, what differs per train, and how to add one. State 2026-12-26:
-steps 2a and 2b work on the Golf (`MHI2_ER_VWG13_P4521`), the only car tested.
+What is common, what differs per train, and how to add one. State 2026-12-29: runs in three cars, `MHI2_ER_VWG13_P4521` (the Golf),
+`MHI2_ER_VWG13_K4525` and `MHI2_ER_VWG11_K3342`.
 
 ## The parts
 
@@ -11,6 +11,7 @@ steps 2a and 2b work on the Golf (`MHI2_ER_VWG13_P4521`), the only car tested.
 | Virtual USB phone | `wlaa_usb.c`, `wlaa_ddk.h` | no; network name and port come as mount options |
 | Direct way: the unit's Android Auto reads the phone itself (on the wireless card for every train since 2026-12-28; works in the Golf, no other car yet) | `wlaa_direct.c`, `wlaa_direct.h` | no; the names and the table it uses are the same on all 60 trains with Android Auto |
 | Facts of a train | `card/units/<train>.conf` | **yes**, one small file |
+| A train without a file there | `wlaa_unit.c`, `card/unit_conf.sh`, `unit_known.h` | no: it asks the unit itself, see below |
 | Install, start, stop, status, uninstall | `card/*.sh` | no; they read the unit's `.conf` |
 | The car's own Wi-Fi paused or off | `wlaa_wifi.c` | no; its network name is `STA_IF` in the `.conf` |
 | Hotspot switched on, password found and checked | `wlaa_hotspot.c` | no; the unit's own settings, see below |
@@ -31,20 +32,27 @@ see a cable, so nothing in them should need changing for any train.
 3. A first car: read-only look at that unit (Status in the menu), then the test. It starts switched off.
 4. After a good car test: `TESTED=yes` in the `.conf`, and the train in `tests/guards.sh` with who and when.
 
+**Without its firmware** the unit is asked instead (`wlaa_unit.c`, since 2026-12-29): the same questions as `make_units.py`, about the unit's own files, before
+anything is changed. It reads only. A yes gives the same file as in `card/units/` (Android Auto only: CarPlay's part needs the firmware). A no gives the reasons,
+and when only the places in `btstack` are new, the line `place:` has all that `btstacks_auto.h` needs: the train can be added from that line.
+`tests/unit_check_test.sh` with `FIRMWARES` lays every firmware we have out as on a unit: `wlaa_unit` has to say what `make_units.py` says, with
+the table and without it, where it finds the places by itself. 69 of 69, twice.
+
 What makes it safe on a unit nobody has tried: the install compares the train and the size of `btstack`, the start
 compares the size of `io-usb`, and the library compares the code at all six addresses before it does anything.
 
-## How far it goes (67 MHI2 firmwares, 2026-12-27)
+## How far it goes (69 MHI2 firmwares)
 
-**53 pass every check, 14 don't.** The card also has `K4525`, whose firmware we don't have: same software number as P4521, sizes compared on the unit.
+**54 of 69 pass every check, 15 don't** (2026-12-29, with `K4525`, whose `btstack`, `io-usb` and `lsd.jxe` are the Golf's byte for byte). The card names 55 trains: `K3344` is
+`K3346` under another name, every file of the two update packages is the same.
 
 | | Found | |
 |---|---|---|
-| `btstack` | 15 sets of addresses serve the 53 trains | the car's own address is read through the exported name `bt`: K5512 and K5186 have the same code with `bt` in different places |
-| `io-usb` | 12 files, but 6 versions; the files differ in the load address the image builder writes | version 1537 (the Golf's code): 31 trains, 953: 18, 1257: 4 |
-| USB driver | build 881 of April 2015 runs in all 53, the Golf's. In 4 it is loaded from `/mnt/app/armle/lib/dll`; the older `devu-ehci-arc.so` (393, March 2014) in their boot image isn't started | it sits beside ours, and both talk to `io-usb`. So the records `wlaa_ddk.h` describes (done 4, status 8, bytes 0x34, callback 0x58) are the same |
+| `btstack` | 15 sets of addresses serve the 54 trains. All eight VW, Skoda and SEAT ones from MU1146 to MU1447 share the Golf's, and so does `P4512` (MU1161) by [chrzanowy's](https://github.com/chrzanowy/mhi2-wireless-carplay) tables; `P3662` (MU1418) has `P3659`'s | the car's own address is read through the exported name `bt`: K5512 and K5186 have the same code with `bt` in different places |
+| `io-usb` | 12 files, but 6 versions; the files differ in the load address the image builder writes | version 1537 (the Golf's code): 32 trains, 953: 18, 1257: 4 |
+| USB driver | build 881 of April 2015 runs in all 54, the Golf's. In 4 it is loaded from `/mnt/app/armle/lib/dll`, with the same code and data; the older `devu-ehci-arc.so` (393, March 2014) in their boot image isn't started | it sits beside ours, and both talk to `io-usb`. So the records `wlaa_ddk.h` describes (done 4, status 8, bytes 0x34, callback 0x58) are the same |
 | hotspot | `start-ap.sh` is one file, `uap0` and `mlan0` everywhere | one hotspot only, on all |
-| firewall | TCP 49152 and UDP 49153-49162 are open on all 67; TCP 7500-7501 only on 10 of the 53 (VW, Skoda, SEAT) | Android Auto's `AP_PORT` is 7501 there, 49152 on the other 43. CarPlay has its own five on every train: `card/cp/ports.sh` |
+| firewall | TCP 49152 and UDP 49153-49162 are open on all 69; TCP 7500-7501 only on 11 of the 54 (VW, Skoda, SEAT) | Android Auto's `AP_PORT` is 7501 there, 49152 on the other 43. CarPlay has its own five on every train: `card/cp/ports.sh` |
 
 - The factory rules are what counts: a unit with SSH added differs only by port 22 (Golf).
 - The 18 were read again on 2026-12-27, straight from their images and against the firmware index. **11 have Android Auto and CarPlay, 7 have neither.**
@@ -169,10 +177,10 @@ Only for units whose own CarPlay is already active. Nothing here unlocks it.
   exactly as CarPlay over the cable does. Size, free area and view come from what the cluster map's installer wrote.
 - **The first phone wins** (`first_phone.h`, 2026-12-28, not yet car-tested): both want the unit's one screen and sound, so the library in
   btstack, which makes both offers, lets one through at a time. Nothing in it depends on the train. CarPlay refuses while the cable's CarPlay runs or another wireless CarPlay is installed.
-- **Which trains:** the 18 VW, Skoda and SEAT ones with a menu part (`CP_MENU`: `eu`, `us` or `old`). The other 36, Audi and Porsche, have another
+- **Which trains:** the 18 VW, Skoda and SEAT ones with a menu part (`CP_MENU`: `eu`, `us` or `old`). The other 37, Audi and Porsche, have another
   CarPlay class in their menu software and need a menu part of their own: the next step. Ports, receiver and the cockpit's map are the same there.
 - First test: picture only. No sound, no touch. A train needs `CP_WIDTH`, `CP_HEIGHT` and the same in mm in its `.conf`.
-- **Picture size** (2026-12-26): 17 VW, Skoda and SEAT trains have it, read from the menu software (`make_units.py`, `PICTURE`): what it
+- **Picture size** (2026-12-26): 18 VW, Skoda and SEAT trains have it, read from the menu software (`make_units.py`, `PICTURE`): what it
   hands to the factory CarPlay in `ASLHandler.sendStartService`. 1264x640 is 206 x 104 mm, 800x480 is 174 x 104 or 105 mm. The US
   `P3659` takes 16 pixels off the 1280 of its layout. A 6.5" screen would be 141 x 84 mm: not told apart yet. Audi: not read yet.
 - What must stay with the programs: "Based on LIVI by Lasse Heitgres", UxPlay's `timing.c` (LGPL-2.1), libsodium (ISC),

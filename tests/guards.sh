@@ -83,7 +83,12 @@ for f in card/units/*.conf; do
     grep -qE '^TESTED=(yes|no)$' "$f" && grep -qE '^BTSTACK_SIZE=[0-9]{7}$' "$f" && grep -qE '^IOUSB_SIZE=[0-9]{6}$' "$f" &&
         grep -q '^USB_NODE=/dev/io-usb/io-usb$' "$f" && grep -q '^AP_IF=uap0$' "$f" || bad "$f is not complete (rule 3)"
 done
-[ "$(grep -l '^TESTED=yes' card/units/*.conf)" = card/units/MHI2_ER_VWG13_P4521.conf ] || bad "a train says it ran in a car: add it here with who and when (rule 3)"
+# P4521 the owner's Golf, since 2026-12-24; K4525 tulio150, 2026-12-28 (both); K3342 frekbou, 2026-12-28 (Android Auto)
+[ "$(grep -l '^TESTED=yes' card/units/*.conf | sed 's|.*_||' | tr '\n' ' ')" = "K3342.conf K4525.conf P4521.conf " ] || bad "a train says it ran in a car: add it here with who and when (rule 3)"
+# any other unit is compared by wlaa_unit, which only reads, and by nothing else
+grep -nE 'O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)|fopen|unlink|rename|system *\(|popen|exec[lv]|mkdir|chmod|devctl' wlaa_unit.c && bad "wlaa_unit.c only reads (rule 3)"
+grep -q 'if ! unit_ask; then' card/install.sh && grep -q '#include "btstacks.h"' wlaa_unit.c && grep -q 'Written by tools/make_units.py' unit_known.h || bad "a unit without a file in units/ is compared before anything else (rule 3)"
+[ "$(grep -l 'Checked on the unit itself' card/units/*.conf | wc -l | sed 's/ //g')" = 0 ] || bad "an answer of a unit in card/units/: those files come from firmware (rule 3)"
 
 # rule 12: the shared tools are the same file in every project (checked when the others are beside this one)
 for r in ../mib-settings ../mib-cluster-map ../mibtoolbox/release/repo; do
@@ -104,7 +109,7 @@ for f in scripts/lsd_jar.sh tests/lsd_jar_test.sh; do
     r=../mibtoolbox/release/repo; if [ -f "$r/$f" ] && ! cmp -s "$r/$f" "$f"; then echo "NOTE: $f differs from $r"; fi
 done
 
-[ "$(grep -l '^PAGE_LSD=[0-9]*$' card/units/*.conf)" = card/units/MHI2_ER_VWG13_K4525.conf ] || bad "a train without its firmware here: only with size checks everywhere, and listed here (rule 3)"
+[ "$(grep -l '^PAGE_LSD=[0-9]*$' card/units/*.conf)" = card/units/MHI2_ER_VWG13_K4525.conf ] || bad "PAGE_LSD: a train the page's own list doesn't have, with the size it is installed beside (rule 3)"
 # rule 14: the settings page goes in by its own installer, in the builds page/PINS names, and a page of another card stays
 [ "$(grep -cE '^[0-9a-f]{64}  (vw|audi|audi-old|porsche)/MibSettings[a-z0-9-]*\.jar$' page/PINS)" = "$(grep -vc '^#' page/PINS)" ] || bad "page/PINS (rule 14)"
 grep -q 'if \[ -d $P \] && \[ ! -f $MARK \]' card/settings_page.sh && grep -q 'page/PINS' build.sh || bad "the page's checks are gone (rule 14)"

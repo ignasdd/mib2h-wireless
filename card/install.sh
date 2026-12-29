@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wireless Android Auto test: install (trains with a file in units/ only).
+# Wireless Android Auto test: install. Trains with a file in units/, and units whose own programs are the known ones (unit_conf.sh).
 #   by the card's software update, green menu > Wireless > 4, or sh <card>/aabt/install.sh
 # Checks first, backs up, then changes: the factory btstack becomes
 # btstack.aabt-factory and a wrapper takes its place; the test library and
@@ -27,27 +27,23 @@ undo()
 trap finish EXIT
 say "=== aabt install"
 
-TRAIN=
-for f in /net/rcc/dev/shmem/version.txt /dev/shmem/version.txt; do
-    if [ -f "$f" ]; then
-        TRAIN=`grep "Current train" "$f" | sed 's/Current train = //' | sed -e 's|["'"'"']||g' | sed 's/\r//'`
-        break
+. "$D/unit_conf.sh"
+if [ -z "$CONF" ] || grep "Checked on the unit itself" "$CONF" > /dev/null; then      # nobody here has its firmware
+    if ! unit_ask; then
+        say "Not supported yet: $TRAIN. Nothing changed."
+        say "What is different here (also in aabt/unit_check.txt on the card, nothing private in it):"
+        say "`cat "$D/unit_check.txt" 2>/dev/null`"
+        exit 1
     fi
-done
-CONF=
-T=`echo "$TRAIN" | awk '{ print toupper($0) }'`      # AU37x here, AU37X there
-for f in "$D"/units/*.conf; do
-    N=`sed -n 's/^TRAIN=//p' "$f"`
-    if [ -n "$N" ]; then case "$T" in "$N"|"$N"_*) CONF=$f ;; esac; fi
-done
-if [ -z "$CONF" ]; then say "Not supported yet: $TRAIN. Nothing changed."; exit 1; fi
+    say "We don't have this firmware. Its own programs were compared instead: they are the ones we know."
+fi
 say "Unit: $TRAIN"
 FIRST=1
 if [ -f "$A/unit.conf" ]; then FIRST=0; fi
 TESTED=no; CP_MENU=
 . "$CONF"
 BAK="$D/backup/btstack.$TRAIN"      # one card may visit several cars
-for f in libaabt_probe.so devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh btstack_wrapper.sh aabt.esd lib_app_mount.sh \
+for f in unit_conf.sh wlaa_unit libaabt_probe.so devu-wlaa.so wlaa_wifi wlaa_hotspot wcp_bt wlaa_start.sh boot.sh btstack_wrapper.sh aabt.esd lib_app_mount.sh \
     wlaa_stop.sh switch.sh wifi_mode.sh page.sh page_set.sh hotspot_switch.sh hotspot_radio.sh hotspot_new.sh hotspot_old.sh mib2h-wireless.msd mib2h-wireless.idx \
     settings_page.sh page_section.sh page_switch.sh cp/menu.sh cp/lsd_jar.sh cp/ports.sh; do
     if [ ! -f "$D/$f" ]; then say "Missing $D/$f. Nothing changed."; exit 1; fi
