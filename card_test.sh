@@ -460,12 +460,16 @@ boot; [ ! -f /tmp/mnt_args ] && [ ! -f /tmp/wlaa.boot ] && ok || bad "boot: noth
 mv /tmp/keep/hotspot_* $A/
 sh $D/boot_switch.sh > /tmp/out 2>&1; grep -q 'Start by itself: ON' /tmp/out && ok || bad "start by itself on"
 boot; [ -f /tmp/mnt_args ] && grep -q '^started by itself' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 0 ] && ok || { bad "boot start"; cat /tmp/wlaa.boot; }
+last() { sed -n 's/^LAST_START=//p' /tmp/wlaa.page; }
+[ "`last`" = done ] && ok || bad "the page says that it started by itself: `last`"
 [ `grep -c '^radio' /tmp/hs_calls` -eq 1 ] && [ `grep -c '^find' /tmp/hs_calls` -eq 1 ] && ok || { bad "boot start: password first, channel looked at once"; cat /tmp/hs_calls; }
 $B > /tmp/o1 2>&1; sleep 1; [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "second btstack start in a boot starts nothing"
 mkdir -p /dev/ooc; echo swdl > /dev/ooc/startup; boot; [ ! -f /tmp/mnt_args ] && grep -q 'mode swdl' /tmp/wlaa.boot && ok || bad "boot in update mode"
+[ "`last`" = "left out: the unit is in mode swdl" ] && ok || bad "the page says that the unit was updating: `last`"
 echo normal > /dev/ooc/startup; AABT_PROVEN=20; AABT_QUIET=99; export AABT_QUIET
 boot; boot; boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || bad "three short starts counted"
 boot; [ ! -f /tmp/mnt_args ] && grep -q 'NOT STARTED this time' /tmp/wlaa.boot && [ "`cat /mnt/ota/aabt/boots`" = 2 ] && ok || { bad "guard after three"; cat /tmp/wlaa.boot; }
+[ "`last`" = "left out after 3 short starts" ] && ok || bad "the page says why it was left out: `last`"
 boot; [ -f /tmp/mnt_args ] && [ "`cat /mnt/ota/aabt/boots`" = 3 ] && ok || { bad "the start after that tries again"; cat /tmp/wlaa.boot; }
 boot; [ ! -f /tmp/mnt_args ] && ok || bad "a unit that keeps crashing: every other start is left out"
 sleep 20     # the earlier rounds put the count back to 0, as a unit that keeps running does
