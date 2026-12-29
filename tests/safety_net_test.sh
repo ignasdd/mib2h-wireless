@@ -25,10 +25,15 @@ if [ -n "$R" ]; then ln -s $APP/eso $R/eso
 
 if [ "$1" = states ]; then
 # The menu program and the log, as a story in looks (3 seconds each): j9 is there from look $1 until before look $2, "up" is in the log from
-# look $3 on, and from look $4 the car switches off. Every "sleep" is the next look. With "zombie" a dead j9 keeps its number.
+# look $3 on, and from look $4 the car switches off. Every "sleep" is the next look. With "zombie" a dead j9 keeps its number, with
+# "slow" too, until the list of programs has been asked. "power $1 $2": the unit's power state says off from look $1 until before look $2.
+# "ends $1": the unit goes off or restarts at that look, and the watcher with it.
 { echo '#!/bin/sh'; echo "n=\`cat $X/n\`; n=\$((n+1)); echo \$n > $X/n; read a b c d < $X/story"
-  echo "if [ \$n -ge \$a ] && { [ \$n -lt \$b ] || [ -f $X/zombie ]; }; then mkdir -p $X/proc/970779; else rm -rf $X/proc/970779; fi"; } | prog sleep
+  echo "if [ \$n -ge \$a ] && { [ \$n -lt \$b ] || [ -f $X/zombie ]; }; then mkdir -p $X/proc/970779; else rm -rf $X/proc/970779; fi"
+  echo "if [ -f $X/power ]; then read f u < $X/power; if [ \$n -ge \$f ] && [ \$n -lt \$u ]; then echo MMI_STATE_IOC; else echo MMI_STATE_ON; fi > $R/dev/ooc/pwrstate; fi"
+  echo "if [ -f $X/ends ] && [ \$n -ge \`cat $X/ends\` ]; then kill -9 \$PPID; fi"; } | prog sleep
 { echo '#!/bin/sh'; echo "echo x >> $X/lists; n=\`cat $X/n\`; read a b c d < $X/story"
+  echo "if [ -f $X/slow ] && [ \$n -ge \$b ]; then rm -rf $X/zombie $X/proc/970779; fi"
   echo "if [ -f $X/nolist ]; then exit 1; fi"; echo 'echo "     pid Arguments"; echo "       1 procnto-smp-instr -v"; echo "    8203 on -p 12 /ifs/jre/bin/j9x"'
   echo 'if [ $n -ge $a ] && [ $n -lt $b ]; then echo "  970779 /ifs/jre/bin/j9 -x -y"; fi'; } | prog pidin
 { echo '#!/bin/sh'; echo "n=\`cat $X/n\`; read a b c d < $X/story"; echo 'echo "Jan 01 00:00:02 5 10000 0 CAPP: entering main"; echo "Jan 01 00:00:04 5 1 0 stream 3 performed 1st swap"'
@@ -39,19 +44,19 @@ SWAP='Jan 01 00:00:11    5 10000     0 00:00:11.100 DisplayManager BENCH_Startup
 OFF='Jan 01 00:00:40    4 10002     0 00:00:40.100 IOC shutdown request: SHUTDOWN_REQUEST_NONE -> SHUTDOWN_REQUEST_SHUTDOWN'
 BACK='Jan 01 00:00:41    4 10002     0 00:00:41.100 IOC shutdown request: SHUTDOWN_REQUEST_SHUTDOWN -> SHUTDOWN_REQUEST_RESTART'
 never=99999
-fresh() { rm -rf $M $ONCE $X/nolist $X/zombie $X/proc $N; mkdir -p $N; cp $X/net.sh $N/safety_net.sh; echo MMI_STATE_ON > $R/dev/ooc/pwrstate; echo "$READY" > $X/upline; echo "$OFF" > $X/offline; story 1 $never $never $never; }
+fresh() { rm -rf $M $ONCE $X/nolist $X/zombie $X/slow $X/power $X/ends $X/proc $N; mkdir -p $N; cp $X/net.sh $N/safety_net.sh; echo MMI_STATE_ON > $R/dev/ooc/pwrstate; echo "$READY" > $X/upline; echo "$OFF" > $X/offline; story 1 $never $never $never; }
 story() { echo 0 > $X/n; echo "$1 $2 $3 $4" > $X/story; }
 # one start of the unit, with the watcher in the foreground so that the test need not wait: "start" would run it in the background
 boot() { rm -f $ONCE; echo 0 > $X/n; MODE=${1:-normal}
     sed "s|^    sh \$H watch .*&\$|    echo watched > $X/watched|" $X/net.sh > $X/net_start.sh; rm -f $X/watched
-    RUN_MODE=$MODE sh $X/net_start.sh start; if [ -f $X/watched ]; then : > $X/lists; sh $N/safety_net.sh watch; fi; }
+    RUN_MODE=$MODE sh $X/net_start.sh start; if [ -f $X/watched ]; then : > $X/lists; ( sh $N/safety_net.sh watch; : ) 2> $X/err; grep -v Killed $X/err; fi; }
 net() { sh $N/safety_net.sh "$@"; }
 has() { [ "`cat $M/$1 2>/dev/null`" = "$2" ]; }
 quiet() { [ ! -f $M/failed ] && [ ! -f $M/unfinished ]; }
 grep -q '^    sh \$H watch .*&$' $X/net.sh && ok || bad "the test no longer finds how the watcher is started"
 fresh; net arm; [ $? -eq 0 ] && has watch 3 && [ ! -f $M/signal ] && quiet && ok || bad "arm"
 story 1 $never 4 $never; boot; quiet && has watch 2 && [ -f $M/signal ] && has last "the menu was up after about 12 seconds" && ok || bad "a good start: `ls $M; cat $M/last`"
-[ `cat $X/n` -eq 30 ] && [ `grep -c x $X/lists` -eq 7 ] && ok || bad "a good start takes 30 looks and 7 lists, not `cat $X/n` and `grep -c x $X/lists`"
+[ `cat $X/n` -eq 50 ] && [ `grep -c x $X/lists` -eq 11 ] && ok || bad "a good start takes 50 looks and 11 lists, not `cat $X/n` and `grep -c x $X/lists`"
 echo "$SWAP" > $X/upline; boot; quiet && has watch 1 && ok || bad "a good start by its first picture"
 boot; quiet && [ ! -f $M/watch ] && ok || bad "the third good start is the last one watched"
 boot; quiet && [ `cat $X/n` -eq 0 ] && [ ! -f $ONCE ] && ok || bad "after that nothing looks any more"
@@ -60,6 +65,7 @@ story 1 1 $never $never; boot; has failed "the menu program ended by itself, abo
 boot; [ `cat $X/n` -eq 0 ] && [ -f $M/failed ] && ok || bad "a unit without the parts is not watched"
 fresh; net arm; story 1 9 5 $never; boot; has failed "the menu program ended by itself, about 27 seconds after it was started" && ok || bad "up, and then it ends: `cat $M/failed`"
 fresh; net arm; story 1 9 5 $never; : > $X/zombie; boot; has failed "the menu program ended by itself, about 33 seconds after it was started" && ok || bad "the same, but it keeps its number: `cat $M/failed`"
+fresh; net arm; story 1 9 5 $never; : > $X/zombie; : > $X/slow; boot; has failed "the menu program ended by itself, about 30 seconds after it was started" && ok || bad "the number is gone when the slow list comes: `cat $M/failed`"
 fresh; net arm; story 3 $never 5 $never; boot; has failed "the menu program ended by itself, about 6 seconds after it was started" && ok || bad "not there at two looks: `cat $M/failed`"
 fresh; net arm; story 2 $never 5 $never; boot; quiet && has watch 2 && ok || bad "not there at the first look only"
 fresh; net arm; story 1 9 $never 8; boot; quiet && has watch 3 && ok || bad "the car switches off: no verdict"
@@ -79,16 +85,28 @@ boot; grep -q 'new Process.*IOC' $X/offline && quiet && has watch 3 && ok || bad
 fresh; net arm; : > $M/signal; boot; has failed "the menu was not up 60 seconds after it was started" && [ `cat $X/n` -eq 20 ] && ok || bad "it hangs: `cat $M/failed` `cat $X/n`"
 fresh; net arm; : > $M/signal; story 1 $never $never 19; boot; quiet && has watch 3 && ok || bad "it hangs while the car switches off"
 fresh; net arm; : > $M/signal; story 1 $never 18 $never; boot; quiet && has watch 2 && ok || bad "very late, but up"
-fresh; net arm; boot; quiet && has watch 2 && [ `cat $X/n` -le 50 ] && grep -q 'does not say' $M/last && ok || bad "a unit that never writes the line, up for 330 seconds: `cat $X/n` looks"
-fresh; net arm; story 1 $never $never 33; boot; quiet && has watch 3 && ok || bad "the same, and the car switches off"
+fresh; net arm; boot; quiet && has watch 2 && [ `cat $X/n` -eq 110 ] && grep -q 'does not say' $M/last && ok || bad "a unit that never writes the line, up for 330 seconds: `cat $X/n` looks"
+fresh; net arm; echo "33 $never" > $X/power; echo 37 > $X/ends; boot; quiet && has watch 3 && ok || bad "the same, and the car switches off"
 fresh; net arm; story 1 40 $never $never; boot; [ -f $M/failed ] && ok || bad "the same, and the menu ends"
 fresh; net arm; : > $X/nolist; story 1 $never 0 $never; boot; quiet && has watch 2 && ok || bad "no list of programs: no verdict from it"
+# The unit restarts itself, and the watcher was too slow to say why: the third time is enough. Not when the car switches the unit off.
+SOON="three starts in a row ended within about two minutes, and it was not the car that switched the unit off"; OFFTEXT="the car switched the unit off early, that counts as nothing"
+fresh; net arm; story 1 $never 4 $never; echo 20 > $X/ends; boot; has unfinished 1 && has watch 3 && ok || bad "up, then the unit restarts itself: `ls $M`"
+boot; boot; has unfinished 3 && [ ! -f $M/failed ] && ok || bad "three times: `ls $M`"; boot; has failed "$SOON" && [ ! -f $M/watch ] && [ ! -f $M/unfinished ] && ok || bad "the fourth goes without the parts: `ls $M`"
+fresh; net arm; story 1 $never 4 $never; echo "10 $never" > $X/power; echo 13 > $X/ends; for i in 1 2 3 4; do boot; done; quiet && has watch 3 && has last "$OFFTEXT" && ok || bad "four short drives: `ls $M; cat $M/last`"
+fresh; net arm; story 1 $never $never $never; : > $M/signal; echo "2 $never" > $X/power; echo 5 > $X/ends; for i in 1 2 3 4; do boot; done; quiet && has watch 3 && ok || bad "off before the menu was up, four times: `ls $M`"
+fresh; net arm; story 1 $never 4 $never; echo "10 13" > $X/power; boot; quiet && has watch 2 && has last "the menu was up after about 12 seconds" && ok || bad "off, on again, and it goes on: `ls $M; cat $M/last`"
+fresh; net arm; story 1 $never 4 $never; echo "10 13" > $X/power; echo 30 > $X/ends; boot; has unfinished 1 && ok || bad "off, on again, then it restarts itself: `ls $M`"; boot; has unfinished 2 && ok || bad "off, on again, then it restarts itself: `ls $M`"
+fresh; net arm; story 1 $never 4 $never; rm -f $R/dev/ooc/pwrstate; echo 20 > $X/ends; boot; quiet && has watch 3 && ok || bad "a unit without that state: a short start counts as nothing once the menu was up"
+fresh; net arm; story 1 $never 4 $never; echo 7 > $R/dev/ooc/pwrstate; echo 20 > $X/ends; boot; quiet && has watch 3 && ok || bad "and one that says it in other words"
+rm -f $X/ends; fresh; net arm; story 1 $never 4 $never; echo "49 $never" > $X/power; boot; quiet && has watch 2 && ok || bad "off when it had lasted long enough"
 # the unit goes off or restarts before the menu is up: the watcher is gone with it
 cut() { rm -f $ONCE; RUN_MODE=normal sh $X/net_start.sh start; }
 fresh; net arm; boot > /dev/null; net arm; cut; has unfinished 1 && ok || bad "counted"; cut; cut; has unfinished 3 && [ ! -f $M/failed ] && ok || bad "three broken starts: the fourth decides"
-rm -f $X/watched; cut; has failed "three starts in a row broke off before the menu was up" && [ ! -f $M/unfinished ] && [ ! -f $X/watched ] && ok || bad "the fourth goes without the parts"
+rm -f $X/watched; cut; has failed "$SOON" && [ ! -f $M/unfinished ] && [ ! -f $X/watched ] && ok || bad "the fourth goes without the parts"
 fresh; net arm; cut; cut; story 1 $never 4 $never; boot; quiet && has watch 2 && ok || bad "a good start clears the count"
 fresh; net arm; echo rubbish > $M/unfinished; cut; has unfinished 1 && ok || bad "a damaged count is no count"
+fresh; net arm; cut; cut; boot swdl; [ ! -f $M/unfinished ] && has watch 3 && ok || bad "an update cut the start before it short: that counts as nothing"
 fresh; net arm; boot swdl; [ ! -f $M/unfinished ] && [ `cat $X/n` -eq 0 ] && ok || bad "an update is not watched"
 fresh; net arm; rm -f $ONCE; RUN_MODE=normal sh $X/net_start.sh start; RUN_MODE=normal sh $X/net_start.sh start; has unfinished 1 && ok || bad "the menu started twice in one start of the unit counts once"
 ( unset RUN_MODE; rm -f $ONCE; sh $X/net_start.sh start ); has unfinished 2 && ok || bad "without a mode it is a normal start"

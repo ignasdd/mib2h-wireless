@@ -53,8 +53,9 @@ With mib-settings beside this folder (or `MSET_REPO` set), the page's index is c
     installer checks and writes. A page from another card is never changed or removed, and ours stays while another mod uses it.
 15. Nothing goes into the menu software without the safety net (`scripts/safety_net.sh`): in `install.sh` it comes before the first
     part, in `uninstall.sh` it goes after the last one, and where it doesn't fit or can't write its marks nothing is added. When
-    the menu does not come up, the next start leaves out every added part, whoever added it. Installing or switching on a part
-    makes it watch the next three starts. Switching the parts on again has to work without the card. The words it looks for in the
+    the menu does not come up, or the unit restarts itself soon after, the next start leaves out every added part, whoever added
+    it. What the car does by itself (switching off early, an update) is no failed start: a false alarm is a fault too. Installing or
+    switching on a part makes it watch the next three starts. Switching the parts on again has to work without the card. The words it looks for in the
     unit's log, its times and its lines in `lsd.sh` come from firmware and car logs: change one only with
     `tests/safety_net_test.sh` run over the real start scripts. It is the same file in mib-cluster-map and here.
 

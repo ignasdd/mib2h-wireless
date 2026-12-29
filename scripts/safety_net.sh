@@ -15,7 +15,7 @@
 #   version  two projects may bring this file: the newer one stays
 # The marks are files in /mnt/ota/mib2h, on a partition the unit itself writes to at every start:
 #   watch       good starts still wanted: 3, 2, 1. Without this file nothing is watched.
-#   unfinished  starts in a row that ended before the menu was up
+#   unfinished  starts in a row that ended early, without the car switching the unit off
 #   failed      why the added parts are left out, in words
 #   signal      this unit has said "the menu is up" before, so its silence means something
 #   last        how the last watched start went
@@ -27,8 +27,8 @@ export PATH
 H=/mnt/app/eso/mib2h/safety_net.sh
 M=/mnt/ota/mib2h
 ONCE=/tmp/mib2h.safety_net
-LIMIT=60          # seconds the menu may take; the slowest start we know took 23. Counted without the time the looks take,
-LONG=90           # so a busy unit gets more. LONG: this long it has to stay.
+LIMIT=60          # seconds the menu may take; the slowest start we know took 23. Counted without the time the looks take, so a busy
+LONG=150          # unit gets more. LONG: a good start lasts this long. A menu that hangs is ended by the unit after 70 to 100 seconds.
 num() { V=0; if [ -f $M/$1 ]; then read V < $M/$1; fi; case "$V" in [0-9]) ;; *) V=0 ;; esac; }
 fail()    # <reason>
 {
@@ -38,7 +38,8 @@ fail()    # <reason>
 }
 # Does the menu program still run? Its number (process id) exists as long as it does. That look needs no other program, so it is
 # there at once even while the unit is busiest: after the menu program dies the unit waits about 12 seconds, then it restarts itself.
-# The list of programs is only asked until the number is known, and every 15 seconds: a dead program can keep its number.
+# The list of programs is only asked until the number is known, and every 15 seconds: a dead program can keep its number. On a busy
+# unit the list can take so long that the number is gone when it comes: then it needs no second look.
 # L: yes, no (not in the list), gone (its number is). Empty: the unit gave no list, so this look counts as nothing.
 look()
 {
@@ -47,18 +48,25 @@ look()
         if [ $((t % 15)) -ne 0 ]; then L=yes; return; fi
     fi
     L=`pidin ar 2>/dev/null | awk '$1 == 1 { k = 1 } $2 ~ /\/j9$/ { j = $1; n++ } END { if (k) print (n == 1 ? j : (n ? "yes" : "no")) }'`
-    case "$L" in ""|yes) ;; no) P= ;; *) P=$L; L=yes ;; esac
+    case "$L" in
+    ""|yes) ;;
+    no) if [ -n "$P" ] && [ ! -d /proc/$P ]; then L=gone; fi; P= ;;
+    *)  P=$L; L=yes ;;
+    esac
 }
 # [Y], [t]: so these texts never find themselves, should a unit write the command lines of its programs into the log.
 is_up() { sloginfo 2>/dev/null | grep -E 'CAPP: HMI_READ[Y]|DisplayManager BENCH_Startup .* window 16 performed 1s[t] swap' > /dev/null; }
-# The car itself is switching the unit off: then a missing menu is no fault, and this start counts as nothing.
-off_state() { S=; if [ -r /dev/ooc/pwrstate ]; then read S < /dev/ooc/pwrstate; fi; case "$S" in *STATE_IOC*) return 0 ;; esac; return 1; }
+# The car itself is switching the unit off: then a missing menu is no fault, and this start counts as nothing. The state and the line
+# in the log change in the same second, and the unit still ran up to 9 seconds later (9 logs in which the car changed its mind): long
+# enough for a look every 3 seconds.
+off_state() { S=; if [ -r /dev/ooc/pwrstate ]; then read S < /dev/ooc/pwrstate; fi; case "$S" in MMI_STATE_IOC*|MMI_STATE_OFF*) return 0 ;; esac; return 1; }
 off_log() { sloginfo 2>/dev/null | awk '/IOC shutdown reques[t]:/ { s = $NF } END { exit (s == "SHUTDOWN_REQUEST_SHUTDOWN" ? 0 : 1) }'; }
+OFF="the car switched the unit off early, that counts as nothing"
 no_verdict()
 {
     rm -f $M/failed $M/unfinished
     if [ ! -f $M/watch ]; then echo $W > $M/watch; fi
-    echo "the car switched the unit off after about $t seconds, that counts as nothing" > $M/last
+    echo "$OFF" > $M/last
     sync; exit 0
 }
 # The mark first, the slow look at the log after it: the unit may restart itself any moment.
@@ -87,11 +95,12 @@ state()
 case "$1" in
 start)
     # Nothing in here may hold the menu up: a few reads, one short write, no waiting.
-    if [ ! -f $M/watch ] || [ -f $M/failed ] || [ -f $ONCE ] || [ "${RUN_MODE:-normal}" != normal ]; then exit 0; fi
+    if [ ! -f $M/watch ] || [ -f $M/failed ] || [ -f $ONCE ]; then exit 0; fi
+    if [ "${RUN_MODE:-normal}" != normal ]; then rm -f $M/unfinished; exit 0; fi     # the start before was cut short for an update
     : > $ONCE
     num unfinished
     if [ $V -ge 3 ]; then
-        fail "three starts in a row broke off before the menu was up"
+        fail "three starts in a row ended within about two minutes, and it was not the car that switched the unit off"
         sync < /dev/null > /dev/null 2>&1 &
         exit 0
     fi
@@ -101,25 +110,32 @@ start)
 watch)
     exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-
     sync                                  # the count has to be on the disk before anything can go wrong
-    num watch; W=$V; t=0; s=3; up=0; gone=0; P=
+    num unfinished; U=$V; num watch; W=$V; t=0; up=0; off=0; gone=0; P=
     while :; do
-        sleep $s; t=$((t+s)); look
+        sleep 3; t=$((t+3)); look
         case "$L" in yes) gone=0 ;; no) gone=$((gone+1)) ;; gone) gone=2 ;; esac
         if [ $gone -ge 2 ]; then verdict "the menu program ended by itself, about $t seconds after it was started"; fi
-        if [ $up -eq 0 ] && [ $((t % 6)) -eq 0 ] && is_up; then
-            up=1; : > $M/signal
-            echo "the menu was up after about $t seconds" > $M/last
-            rm -f $M/unfinished; sync
+        # "unfinished" stays until the start has lasted, so a fault this watcher is too slow for is caught at the third time, and so is
+        # a unit that restarts itself for another reason. Only when the car switches the unit off may a start be short.
+        if off_state; then
+            if [ $off -eq 0 ]; then off=1; rm -f $M/unfinished; echo "$OFF" > $M/last; sync; fi
+        elif [ $off -eq 1 ]; then off=0; echo $U > $M/unfinished; sync      # the car changed its mind
         fi
-        if [ $up -eq 1 ]; then
+        if [ $up -eq 0 ] && [ $((t % 6)) -eq 0 ] && is_up; then
+            up=$t; : > $M/signal
+            echo "the menu was up after about $up seconds" > $M/last
+            case "$S" in MMI_STATE_*) ;; *) rm -f $M/unfinished ;; esac      # a unit that does not say when the car switches it off
+            sync
+        fi
+        if [ $up -gt 0 ]; then
             if [ $t -ge $LONG ]; then break; fi
         elif [ -f $M/signal ]; then
             if [ $t -ge $LIMIT ]; then verdict "the menu was not up $LIMIT seconds after it was started"; fi
         elif [ $t -ge 330 ]; then break   # a unit that never wrote that line: after 300 s without a menu it restarts itself
-        elif [ $t -ge $LONG ]; then s=15; if off_state || off_log; then no_verdict; fi
         fi
     done
-    if [ $up -eq 0 ]; then echo "the menu program ran for $t seconds, this unit does not say when its menu is up" > $M/last; fi
+    if [ $up -gt 0 ]; then echo "the menu was up after about $up seconds" > $M/last
+    else echo "the menu program ran for $t seconds, this unit does not say when its menu is up" > $M/last; fi
     rm -f $M/unfinished
     num watch; V=$((V-1))
     if [ $V -le 0 ]; then rm -f $M/watch; else echo $V > $M/watch; fi
