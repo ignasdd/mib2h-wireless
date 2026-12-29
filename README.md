@@ -165,10 +165,11 @@ Everything is on that page in "Wireless", and in the green menu (Wireless > Wire
 | 8. Hotspot width: 20 / 40 MHz | 40 MHz | at once |
 | 9. Everything here: off / on | on | after a restart |
 | 10. Android Auto: direct / virtual USB phone | direct, when the cluster map is there | at the next connection |
+| 11. Skip one after 3 short starts | on | after a restart |
 
 - **Start by itself** starts as soon as the car's Bluetooth and hotspot are up. A start counts as good when no phone has come 10 seconds after it (a plug-in hybrid
   that charges wakes the unit with nobody in the car), when Android Auto or CarPlay has run for 10 seconds, or the unit for 90. After three
-  starts in a row that were not (a unit that restarts), it leaves one out and tries again at the next; "Start now" works meanwhile. The settings page then says "left out after 3 short starts". It does nothing while the unit is in update mode.
+  starts in a row that were not (a unit that restarts), it leaves one out and tries again at the next; "Start now" works meanwhile. The settings page then says "left out after 3 short starts". Row 11 switches this stop off: then it always starts, also in a unit that restarts again and again. It does nothing while the unit is in update mode.
 - **Car's own Wi-Fi**, paused: quiet from the start of the car, so your phone goes first; without a phone it is on after 90 seconds. The search goes on 30 seconds after the phone has left. The hotspot is never touched. If the car is already on a network when you choose paused, it stays on it. If you switch
   the car's Wi-Fi off yourself during a pause, it is switched on again afterwards.
 - **CarPlay** needs an iPhone and a unit whose own CarPlay is active. The car offers itself, proves itself with the unit's

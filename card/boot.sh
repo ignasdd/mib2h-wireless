@@ -8,7 +8,8 @@
 # When a phone comes, the count is put back until Android Auto or CarPlay has run for
 # 10 s, or the unit for 90 s. After three starts in a row that did not last, one is left
 # out and the next one tries again: a unit that does crash comes up normally every other
-# time, so that it can be switched off.
+# time, so that it can be switched off. "Skip one after 3 short starts: OFF" (skip_off) leaves
+# none out, whatever the count says; in update mode nothing starts either way.
 exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-      # nothing of the launcher's stays open
 PATH=$PATH:/proc/boot:/bin:/usr/bin:/usr/sbin:/sbin:/mnt/app/armle/bin:/mnt/app/armle/usr/bin
 export PATH
@@ -38,6 +39,8 @@ done
 sleep ${AABT_SETTLE:-5}
 N=`cat $G/boots 2>/dev/null`
 case "$N" in 0|1|2|3) ;; *) N=0 ;; esac
+SKIP=1
+if [ -f $A/skip_off ]; then SKIP=0; N=0; fi
 if [ $N -ge 3 ]; then
     echo 2 > $G/boots 2>/dev/null
     sync
@@ -47,7 +50,7 @@ mkdir -p $G 2>/dev/null
 N=$((N+1))
 echo $N > $G/boots 2>/dev/null
 sync
-if [ "`cat $G/boots 2>/dev/null`" != $N ]; then left_out "not started: cannot keep count in $G"; fi
+if [ $SKIP -eq 1 ] && [ "`cat $G/boots 2>/dev/null`" != $N ]; then left_out "not started: cannot keep count in $G"; fi
 if [ $AUTO -eq 1 ]; then echo "started by itself:" > $L; else echo "only the hotspot's channel and width:" > $L; fi
 if [ $AUTO -eq 1 ] && [ -f $A/wlaa_hotspot ]; then
     $A/wlaa_hotspot find < /dev/null > /dev/null 2>&1 &       # the password, ready before the phone asks
