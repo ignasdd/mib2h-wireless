@@ -74,14 +74,13 @@ if [ -n "${PAGES:-}" ]; then
             case "$f" in /*) cp "$f" "$OUT/aabt/settings/$k/" ;; *) cp "$PAGES/$k/$f" "$OUT/aabt/settings/$k/" ;; esac
         done
         if [ -d "$PAGES/$k/icons" ]; then cp -R "$PAGES/$k/icons" "$OUT/aabt/settings/$k/icons"; fi
+        if [ -f "$PAGES/$k/carousel.sh" ]; then cp "$PAGES/$k"/carousel* "$OUT/aabt/settings/$k/"; fi      # A6/A7: its installer asks for them
         cp page/mib2h-wireless.* "$OUT/aabt/settings/$k/apps/"      # our section only, not the cluster map's
         # some units write their train in capitals (AU37X for AU37x)
         awk '{ print } !/^#/ && NF { u = toupper($1); if (u != $1) { $1 = u; print } }' "$PAGES/$k/TRAINS" > "$OUT/aabt/settings/$k/TRAINS"
     done
-    # trains whose page is one of these jars, found after they were built (2026-12-29)
-    echo MHI2_ER_VWG13_K4525 >> "$OUT/aabt/settings/vw/TRAINS"      # PAGE_LSD in its card/units file is checked first
-    echo MHI2_ER_VWG13_P4512 >> "$OUT/aabt/settings/vw/TRAINS"      # the same, in its card/units/*.menu file
-    echo "MHI2_ER_AUG22_K3344 MibSettings-k3346.jar" >> "$OUT/aabt/settings/audi/TRAINS"      # K3346 under another name
+    # a train the page's own list does not have yet
+    echo MHI2_ER_VWG13_P4512 >> "$OUT/aabt/settings/vw/TRAINS"      # PAGE_LSD in its card/units/*.menu file is checked first
     n=$(find "$OUT/aabt/settings" -name '*.jar' | wc -l | tr -d ' ')
     [ "$n" = "$(grep -vc '^#' page/PINS)" ] || { echo "REJECTED: $n page jars, not those of page/PINS"; exit 1; }
     cp page/SOURCE.txt "$OUT/aabt/settings/"
