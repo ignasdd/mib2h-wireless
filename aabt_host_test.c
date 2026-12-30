@@ -130,6 +130,44 @@ int main(void)
             ev[0] = 4; aa_waits = 1; rf_callback(chan_mem, ev); assert(!aa_waits); cv[0] = 4; cp_callback(cp_chan_mem, cv);
             aa_claim = cp_claim = cp_seen = 0; unlink(CP_READY); NEXT; assert(!HELD);
         }
+        {   /* a phone that has left and keeps its channel open is asked again (K4525, 2026-12-30) */
+            char at[24]; int before, k;
+            uint8_t yes[] = { 0, 2, 0, 7, 0x18, 0 };
+#define HERE(ago) (snprintf(at, sizeof at, "%ld\n", secs() - (ago)), put_file(PHONE_AA, at))
+#define SENT(k) (assert(fake_send_calls == before + (k)), tx_busy = 0)
+#define EARLIER(s) (aa_offered -= (s), aa_claim -= (s))
+            unlink(ACTIVE); unlink(PHONE_AA); aa_claim = cp_claim = cp_seen = 0; tx_busy = 0; aa_waits = 0; aa_asked = 0;
+            ev[0] = 4; rf_callback(chan_mem, ev); before = fake_send_calls;
+            aa_offered = secs() - 500; HERE(400); aa_again(); SENT(0);                       /* no channel: nothing to ask on */
+            ev[0] = 2; rf_callback(chan_mem, ev); SENT(1); assert(aa_open);
+            aa_again(); SENT(1);
+            HERE(1); EARLIER(200); aa_again(); SENT(1);                                      /* it is here */
+            HERE(10); aa_again(); SENT(1);                                                   /* gone for 10 s: most come back by themselves */
+            HERE(17); aa_again(); SENT(2); assert(aa_tries == 1 && SAYS("asked again"));
+            HERE(300); aa_again(); SENT(2); EARLIER(20); aa_again(); SENT(2);                /* time to join */
+            EARLIER(CLAIM_S); aa_again(); SENT(3);
+            tx_busy = 1; EARLIER(60); aa_again(); assert(fake_send_calls == before + 3); tx_busy = 0;   /* the last one has not gone out yet */
+            put_file(CP_READY, "57342\n"); cp_seen = secs(); aa_again(); SENT(3); assert(aa_tries == 2);   /* an iPhone has the car: no try is used up */
+            cp_seen = 0; unlink(CP_READY); unlink(CP_HOLD);
+            aa_waits = 1; aa_again(); SENT(3); aa_waits = 0;                                  /* that offer is for turns() to make */
+            unlink(READY); aa_again(); SENT(3); put_file(READY, "10.173.189.1 7501\n");        /* the USB half does not listen */
+            for (k = 0; k < 6; k++) { EARLIER(60); aa_again(); tx_busy = 0; }
+            SENT(1 + AGAIN_MAX); assert(SAYS("switch its Bluetooth off and on"));
+            put_file(ASK, ""); aa_again(); SENT(2 + AGAIN_MAX); assert(access(ASK, F_OK) != 0 && aa_tries == 1);   /* Start pressed: at once */
+            aa_again(); SENT(2 + AGAIN_MAX);
+            EARLIER(60); put_file(OFF_AA, ""); aa_again(); SENT(2 + AGAIN_MAX);                /* Stop */
+            put_file(ASK, ""); unlink(OFF_AA); aa_again(); SENT(3 + AGAIN_MAX);                /* Start after it */
+            HERE(0); put_file(ASK, ""); EARLIER(60); aa_again(); SENT(3 + AGAIN_MAX); assert(!aa_tries && !aa_asked && access(ASK, F_OK) != 0);
+            unlink(SESSION); *(uint16_t *)(ev + 8) = sizeof yes; *(uint8_t **)(ev + 0xc) = yes; ev[0] = 5; rf_callback(chan_mem, ev);
+            assert(access(SESSION, F_OK) == 0);                                              /* accepted without asking for the hotspot: the USB half lets it in */
+            unlink(SESSION); yes[5] = 1; rf_callback(chan_mem, ev); assert(access(SESSION, F_OK) != 0);
+            ev[0] = 3; rf_callback(chan_mem, ev); HERE(60); EARLIER(60); aa_again(); SENT(3 + AGAIN_MAX);   /* it closes the channel: it comes back by itself */
+            ev[0] = 4; rf_callback(chan_mem, ev); aa_tries = AGAIN_MAX;
+            unlink(READY); ev[0] = 2; rf_callback(chan_mem, ev); SENT(3 + AGAIN_MAX); assert(!aa_tries);     /* it comes while we are stopped */
+            aa_offered = 0; unlink(PHONE_AA); aa_again(); SENT(3 + AGAIN_MAX);
+            put_file(READY, "10.173.189.1 7501\n"); aa_again(); SENT(4 + AGAIN_MAX);          /* and gets its offer once we listen */
+            ev[0] = 4; rf_callback(chan_mem, ev); aa_claim = 0;
+        }
         put_file(STATUS, "x"); fake_hotspot = -1; tx_busy = 0; ev[0] = 2; rf_callback(chan_mem, ev); assert(SAYS("switched on in the unit's Wi-Fi menu?"));
     }
     /* the name and the key never reach the log */

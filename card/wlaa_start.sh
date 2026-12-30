@@ -48,6 +48,7 @@ start_aa()
         if grep -q "stopped until the next restart" /tmp/wlaa.log 2>/dev/null; then
             echo "Android Auto stopped after three failed starts: restart the unit to try again."; return 1
         fi
+        : > /tmp/wlaa.ask                # a phone that has left without closing its channel is asked again (aa_again in aabt_probe.c)
         if [ -f /tmp/wlaa.off ]; then rm -f /tmp/wlaa.off; echo "Android Auto: on again."; else echo "Android Auto: already running."; fi
         return 0
     fi
@@ -76,7 +77,12 @@ start_aa()
 start_cp()
 {
     if [ -f $A/cp/start.sh ]; then       # step 2 is on this unit: the picture
-        if [ -f /tmp/wcp.started ]; then echo "CarPlay: `cat /tmp/wcp.status 2>/dev/null`"; if [ -f /ramdisk/wlcp/receiver-ready ]; then return 0; fi; return 1; fi
+        if [ -f /tmp/wcp.started ]; then
+            echo "CarPlay: `cat /tmp/wcp.status 2>/dev/null`"
+            if grep -q '^57342' /tmp/wcp.ready 2>/dev/null; then return 0; fi         # it runs: waiting, with an iPhone, or an Android phone has the car
+            if [ -f /tmp/wcp.stop ] && [ ! -f $A/aa_off ]; then LATER=1; return 0; fi  # stopped by hand: Android Auto is back all the same
+            return 1
+        fi
         : > /tmp/wcp.started
         CPR=`sh $A/cp/start.sh < /dev/null 2>/dev/null`; CPS=$?
         echo "CarPlay (picture test): $CPR"
@@ -97,7 +103,7 @@ start_cp()
     if [ -f /tmp/wcp.ready ]; then return 0; fi
     return 1
 }
-RC=0
+RC=0; LATER=
 hotspot
 if [ ! -f $A/aa_off ]; then
     if ! start_aa; then RC=1; fi
@@ -108,5 +114,7 @@ if [ -f $A/cp_on ]; then
 fi
 echo "The car's own Wi-Fi: `cat /tmp/wlaa.wifi_mode 2>/dev/null`"
 if [ -f $A/page.sh ]; then sh $A/page.sh; fi
-if [ $RC -eq 0 ]; then echo "Running: phone unplugged and unlocked, Bluetooth and Wi-Fi on."; else echo "Not everything started: see Status in the green menu."; fi
+if [ $RC -ne 0 ]; then echo "Not everything started: see Status in the green menu."
+elif [ -n "$LATER" ]; then echo "Android Auto is on again. CarPlay: after the unit's next restart."
+else echo "Running: phone unplugged and unlocked, Bluetooth and Wi-Fi on."; fi
 exit $RC
