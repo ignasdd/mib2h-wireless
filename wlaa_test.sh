@@ -3,9 +3,12 @@
 cd "$(dirname "$0")" || exit 1
 O=${1:-build/wlaa_test}; mkdir -p "$O"
 one() {
-    local f=""; [ "$1" = plain ] || f="-fsanitize=$1"
+    local f="" r=""; [ "$1" = plain ] || f="-fsanitize=$1"
+    # Newer Linux systems scatter memory addresses so widely that the thread checker can't start ("unexpected memory
+    # mapping", seen on Ubuntu 24.04). That is switched off for this one program, where the system allows it.
+    if [ "$1" = thread ] && setarch "$(uname -m)" -R true 2>/dev/null; then r="setarch $(uname -m) -R"; fi
     cc -g -O1 -Wall -Wextra -Werror $f -DWLAA_DIR="\"/tmp/wlaa_test_$1\"" -DTEST_PORT="\"$2\"" -DWLAA_HOST_TEST -DD_USE="\"/tmp/wlaa_test_$1/use_direct\"" -o "$O/t_$1" wlaa_host_test.c wlaa_direct.c -lpthread &&
-        perl -e 'alarm 90; exec @ARGV' "$O/t_$1"
+        perl -e 'alarm 90; exec @ARGV' $r "$O/t_$1"
 }
 one plain 17501 > "$O/plain.log" 2>&1 & a=$!
 one address 17502 > "$O/address.log" 2>&1 & b=$!
