@@ -1,8 +1,8 @@
 # The settings page's jars this card may carry: sha256, kind/name. Built by mib2h-settings from each train's own
-# menu software; not in this repository. All of them: 8c64bbd (2026-12-30).
-3bdb0c47d9dc65347f6609af8671e07051b9f18677567ef749874b65553fb5cf  vw/MibSettings-p3659.jar
-0450d479fcde0ec95ffa0cc05ee01e57fcc3a60ce60bd4582aef617000bcd932  vw/MibSettings-vwg11.jar
-ee5dcc0f4acd51915577b19a640a7069bc9f30d607fea17eca1adfe85f244dc4  vw/MibSettings.jar
+# menu software; not in this repository. All of them: a56b65f (2026-12-30).
+99bb89bd979ae23fe461ec02ba461e5d13c252bc742c4dec33a8e39be7cd8407  vw/MibSettings-p3659.jar
+1c134c186a4142bd7a350deac4b0d39430eb0ac2018dceca350351496d2b87f9  vw/MibSettings-vwg11.jar
+ae64a9ae077dc61582f211785bf3e6b0b636303c95d7016e5fa38a304d64f06b  vw/MibSettings.jar
 f7510377fc0a2912c3736097a5c0d1c81da3776294e27a72e8614f4bd08252f2  audi/MibSettings-k0730.jar
 41e51903066a3fe8fc44509e323085c0489323d8f5410aed9b707dd3ee501357  audi/MibSettings-k2156.jar
 8f0b868ca16df0bdf7e2dbe77f5f83f15a3f042534f5779a1bf8c1bb5842f510  audi/MibSettings-k3346.jar
