@@ -15,7 +15,7 @@
 #   version  two projects may bring this file: the newer one stays
 # The marks are files in /mnt/ota/mib2h, on a partition the unit itself writes to at every start:
 #   watch       good starts still wanted: 3, 2, 1. Without this file nothing is watched.
-#   unfinished  starts in a row that ended early, without the car switching the unit off
+#   unfinished  starts in a row that ended early, without the car switching the unit off: 2 for each, 1 when its menu was up
 #   failed      why the added parts are left out, in words
 #   signal      this unit has said "the menu is up" before, so its silence means something
 #   last        how the last watched start went
@@ -98,13 +98,15 @@ start)
     if [ ! -f $M/watch ] || [ -f $M/failed ] || [ -f $ONCE ]; then exit 0; fi
     if [ "${RUN_MODE:-normal}" != normal ]; then rm -f $M/unfinished; exit 0; fi     # the start before was cut short for an update
     : > $ONCE
+    # The second line, for what the watcher did not see. A start with the menu up counts half: people restart their unit by hand, often
+    # several times in a row right after an install, and nothing in the log tells that from a unit that restarts itself.
     num unfinished
-    if [ $V -ge 3 ]; then
-        fail "three starts in a row ended within about two minutes, and it was not the car that switched the unit off"
+    if [ $V -ge 6 ]; then
+        fail "several starts in a row ended within about two minutes, and it was not the car that switched the unit off"
         sync < /dev/null > /dev/null 2>&1 &
         exit 0
     fi
-    echo $((V+1)) > $M/unfinished
+    echo $((V+2)) > $M/unfinished
     sh $H watch < /dev/null > /dev/null 2>&1 &
     exit 0 ;;
 watch)
@@ -115,16 +117,19 @@ watch)
         sleep 3; t=$((t+3)); look
         case "$L" in yes) gone=0 ;; no) gone=$((gone+1)) ;; gone) gone=2 ;; esac
         if [ $gone -ge 2 ]; then verdict "the menu program ended by itself, about $t seconds after it was started"; fi
-        # "unfinished" stays until the start has lasted, so a fault this watcher is too slow for is caught at the third time, and so is
-        # a unit that restarts itself for another reason. Only when the car switches the unit off may a start be short.
+        # "unfinished" stays until the start has lasted, so a fault this watcher is too slow for is caught after three to six times, and
+        # so is a unit that restarts itself for another reason. Only when the car switches the unit off may a start be short.
         if off_state; then
             if [ $off -eq 0 ]; then off=1; rm -f $M/unfinished; echo "$OFF" > $M/last; sync; fi
         elif [ $off -eq 1 ]; then off=0; echo $U > $M/unfinished; sync      # the car changed its mind
         fi
         if [ $up -eq 0 ] && [ $((t % 6)) -eq 0 ] && is_up; then
-            up=$t; : > $M/signal
+            up=$t; U=$((U-1)); : > $M/signal
             echo "the menu was up after about $up seconds" > $M/last
-            case "$S" in MMI_STATE_*) ;; *) rm -f $M/unfinished ;; esac      # a unit that does not say when the car switches it off
+            case "$S" in
+            MMI_STATE_*) if [ $off -eq 0 ]; then echo $U > $M/unfinished; fi ;;
+            *) rm -f $M/unfinished ;;                                    # a unit that does not say when the car switches it off
+            esac
             sync
         fi
         if [ $up -gt 0 ]; then

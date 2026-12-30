@@ -232,7 +232,7 @@ The card adds parts to the unit's menu software. If the menu doesn't come up wit
 4. Green menu > Wireless > "Status" says why. Row 7, "After a safety stop: parts on again", switches the parts on again; "5. Uninstall" removes them.
 
 - It watches three starts after each install, and after a part is switched on. Only starts of more than two and a half minutes count. After that it no longer watches.
-- A unit that restarts itself soon after it came up gets the same help: at once when the net saw the menu end, otherwise after the third time. A short drive is no fault, the net sees that the car switches the unit off.
+- A unit that restarts itself soon after it came up gets the same help: at once when the net saw the menu end, otherwise after three to six short starts in a row. A short drive is no fault, the net sees that the car switches the unit off. Restarting by hand a few times is fine too, but give the unit three minutes now and then.
 - It leaves out **every** added part, also those of mib2h-cluster-map and other projects, because it can't tell which one is at fault.
 - While the unit shows its update screen, added parts are always left out.
 - The install puts it into the unit's `lsd.sh` before anything else. Where it doesn't fit, nothing is added to the menu. It fits the start scripts of all 56 firmwares we could check.
