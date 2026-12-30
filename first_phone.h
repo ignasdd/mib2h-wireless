@@ -39,15 +39,16 @@ static long secs(void)
     return (long)t.tv_sec + 1;                      /* never 0 */
 }
 static int recent(long at, long span) { return at && secs() - at <= span; }
-static int stamped(const char *file, long span)
+static long stamp_in(const char *file)              /* 0: none */
 {
     long at = 0;
     FILE *f = fopen(file, "r");
     if (!f) return 0;
     if (fscanf(f, "%ld", &at) != 1 || at > secs()) at = 0;
     fclose(f);
-    return recent(at, span);
+    return at;
 }
+static int stamped(const char *file, long span) { return recent(stamp_in(file), span); }
 /* Written over in place, never emptied first: a reader would take an empty file for "no phone". */
 static void put_time(const char *file, const char *text)
 {

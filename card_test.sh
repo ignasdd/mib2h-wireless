@@ -203,7 +203,9 @@ st; [ $? -eq 0 ] && [ `wc -l < /tmp/cp_runs` -eq 3 ] && ok || bad "started once 
 # the first phone wins: it starts beside Android Auto, also while that one has a phone; both programs look at our flag
 for f in seen_airplayd seen_wlcpd; do [ "`grep '^wired_ipod_dev' /tmp/$f`" = 'wired_ipod_dev = /tmp/wcp.hold' ] && ok || bad "$f: steps aside for Android Auto"; done
 new; : > /tmp/wlaa.loaded; : > /tmp/sim_yield; st; [ $? -eq 0 ] && grep -q 'another phone has the car' /tmp/out && [ ! -f /tmp/wcp.stop ] && [ ! -f $R/receiver-ready ] && [ "`cat /tmp/wcp.ready`" = 57342 ] && ok || { bad "started while Android Auto has a phone"; cat /tmp/out; }
+st; [ $? -eq 0 ] && [ "`sed -n '$p' /tmp/out`" = "Running: phone unplugged and unlocked, Bluetooth and Wi-Fi on." ] && ok || { bad "Start pressed while an Android phone has the car is no failure"; cat /tmp/out; }
 rm -f /tmp/sim_yield; echo state=listening > $R/receiver-state; sleep 1; [ -f $R/receiver-ready ] && ok || bad "that phone has left: CarPlay waits for an iPhone again"
+echo state=session > $R/receiver-state; sleep 1; st; [ $? -eq 0 ] && [ ! -f $R/receiver-ready ] && ok || { bad "Start pressed with an iPhone connected is no failure"; cat /tmp/out; }
 new; st
 rm $R/receiver-state; sleep 1; [ ! -f $R/receiver-ready ] && ok || bad "receiver yields: no iPhone is called"
 echo state=listening > $R/receiver-state; sleep 1; [ -f $R/receiver-ready ] && ok || bad "receiver back"
@@ -213,6 +215,9 @@ sh $D/status.sh > /tmp/out 2>&1; grep -q 'menu part: running; it says: NONE' /tm
 grep -q 'CarPlay picture test' /tmp/out && ! grep -rq secret88 $D/*.log && ok || bad "status without the password"
 sh $D/wlaa_stop.sh > /dev/null; sleep 1; [ ! -f $R/receiver-ready ] && [ "`cat /tmp/wcp.ready`" = 0 ] && ! ls $R/*.conf > /dev/null 2>&1 && grep -q 'CarPlay stopped' /tmp/wcp.status && ok || bad "stop"
 for n in airplayd wlcpd wlcp-bonjour; do kill -0 `cat $R/$n.run` 2>/dev/null && bad "$n still runs after stop" || ok; done
+# Start after Stop: Android Auto is back; CarPlay needs the restart, which is not a failed start (tulio150: ten of these in one evening)
+st; [ $? -ne 0 ] && grep -q 'CarPlay stopped' /tmp/out && grep -q '^Not everything started' /tmp/out && ok || { bad "start after stop, CarPlay alone"; cat /tmp/out; }
+rm -f $A/aa_off; : > /tmp/wlaa.loaded; : > /tmp/wlaa.off; st; [ $? -eq 0 ] && [ -f /tmp/wlaa.ask ] && [ ! -f /tmp/wlaa.off ] && [ "`sed -n '$p' /tmp/out`" = "Android Auto is on again. CarPlay: after the unit's next restart." ] && ok || { bad "start after stop, both on"; cat /tmp/out; }; : > $A/aa_off
 for n in airplayd wlcpd wlcp-bonjour; do new; st; : > /tmp/sim_end_$n; w=0; while ! grep -q ended /tmp/wcp.status && [ $w -lt 25 ]; do sleep 0.2; w=$((w+1)); done; grep -q "$n ended" /tmp/wcp.status && [ ! -f $R/receiver-ready ] && [ "`cat /tmp/wcp.ready`" = 0 ] && ok || { bad "$n ends: all stop"; cat /tmp/wcp.status /tmp/wcp.ready; ls $R; }; done
 new; : > /tmp/sim_deaf; st; [ $? -ne 0 ] && grep -q 'does not listen' /tmp/out && ok || bad "a receiver that never listens"
 new; st; sh $D/uninstall.sh > /tmp/out 2>&1; [ $? -eq 0 ] && [ ! -d $A ] && [ ! -d $K ] && [ ! -d $R ] && is /tmp/s0 && ok || { bad "uninstall removes the picture test, its menu part and the pairing"; cat /tmp/out; $T/diff /tmp/s0 /tmp/now; }
@@ -530,7 +535,8 @@ rm -f /tmp/aabt.started; st; [ $? -ne 0 ] && [ ! -f /tmp/mnt_args ] && grep -q '
 head -c 130979 /dev/zero > /sbin/io-usb; : > /tmp/sim_nomount; st; [ $? -ne 0 ] && [ ! -f /tmp/wlaa.loaded ] && ok || bad "driver refused"
 rm -f /tmp/sim_nomount /tmp/mnt_args; st; [ $? -eq 0 ] && grep -q '^Android Auto: started' /tmp/out && grep -q '^Hotspot: on' /tmp/out && ! grep -q CarPlay /tmp/out && ok || { bad start; cat /tmp/out; }
 grep -q -- '-T io-usb -o ioport=0,irq=0,apif=uap0,apport=7501 /tmp/devu-wlaa.so /dev/io-usb/io-usb' /tmp/mnt_args && ok || { bad "mount options"; cat /tmp/mnt_args; }
-st; grep -q 'already running' /tmp/out && [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "start twice loads once"
+[ ! -f /tmp/wlaa.ask ] && ok || bad "the first start asks nobody twice"
+st; grep -q 'already running' /tmp/out && [ -f /tmp/wlaa.ask ] && [ `wc -l < /tmp/mnt_args` -eq 1 ] && ok || bad "start twice loads once, and has the phone asked again"
 echo "a phone is connected, but Android Auto has NOT started yet" > /tmp/wlaa.state
 sh $D/status.sh > /tmp/out 2>&1; grep -q 'wireless: switched on; a phone is connected, but Android Auto has NOT started yet' /tmp/out && ok || bad "status says what really runs"
 sh $D/wlaa_stop.sh > /dev/null; [ -f /tmp/wlaa.off ] && ok || bad stop

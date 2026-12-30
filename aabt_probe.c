@@ -55,6 +55,7 @@
 #define ACTIVE  WLAA_DIR "/wlaa.active"     /* the USB half: when Android Auto last had data */
 #define SESSION WLAA_DIR "/wlaa.session"    /* us: seconds since start of the last hand-over */
 #define STATUS  WLAA_DIR "/aabt.status"     /* one line for the green menu */
+#define ASK     WLAA_DIR "/wlaa.ask"        /* wlaa_start.sh: Start was pressed while we run */
 #include "wlaa_ap.h"
 
 /* ---- the btstack functions (Blue SDK) ---------------------------------- */
@@ -294,6 +295,16 @@ static const char *msg_name(int id)
     return "unknown";
 }
 
+/* For the USB half: a phone that connects now has been sent by us. */
+static void handed_over(void)
+{
+    char t[24];
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    snprintf(t, sizeof t, "%ld\n", (long)now.tv_sec);
+    put_file(SESSION, t);
+}
+
 static void send_frame(void *chan, const uint8_t *buf, int n, const char *what)
 {
     uint8_t *pkt = (uint8_t *)pkt_mem;
@@ -312,6 +323,11 @@ static void send_frame(void *chan, const uint8_t *buf, int n, const char *what)
     if (rc != 0 && rc != 2) tx_busy = 0;      /* 0 done, 2 pending: event 6 follows */
 }
 
+static volatile int aa_open;                /* the phone's channel is open */
+static volatile int aa_asked;               /* somebody pressed Start: the phone gets its offer now */
+static volatile int aa_tries;               /* offers made again on this channel */
+static volatile long aa_offered;            /* when the last offer went out, 0: never */
+
 /* The offer to an Android phone on its open channel. */
 static void aa_offer(void *chan)
 {
@@ -321,12 +337,35 @@ static void aa_offer(void *chan)
     if (!read_ready()) { lg("the USB half is not running: nothing sent"); return; }
     if (session_running()) { lg("Android Auto is already running: no new offer"); return; }
     if (cp_busy()) { lg("CarPlay has a phone: Android Auto waits"); aa_waits = 1; return; }
-    claim(&aa_claim); aa_was = 1;
+    claim(&aa_claim); aa_was = 1; aa_offered = secs(); aa_asked = 0;
     if (cp_port()) hold(1);                 /* now, not at the next look */
     if (hotspot_on() != 1) put_file(STATUS, HOTSPOT_ASK);
     n = build_start_request(f);
     lg_hex("WifiStartRequest", f, n);
     send_frame(chan, f, n, "WifiStartRequest");
+}
+
+/* The offer once more, on a channel that stayed open. After a drop phones close their channel and open it
+ * anew, within 33 s in all 12 drops of a Passat, and the offer goes out with that. One kept it open
+ * (K4525, 2026-12-30): five minutes and eleven times Start, and it was never asked again.
+ * Called every 2 s, by a thread of our own like CarPlay's sends. */
+#define AGAIN_LEFT_S  15                    /* since the phone was last here */
+#define AGAIN_S       (CLAIM_S + 1)         /* since an offer that brought nobody */
+#define AGAIN_MAX     5
+static void aa_again(void)
+{
+    long here = stamp_in(PHONE_AA);
+    if (access(ASK, F_OK) == 0) { unlink(ASK); aa_asked = 1; }
+    if (access(OFF_AA, F_OK) == 0 || !aa_open || aa_waits) return;
+    if (recent(here, 3) || session_running()) { aa_tries = 0; aa_asked = 0; return; }     /* it is here */
+    if (tx_busy || cp_busy() || !read_ready()) return;
+    if (aa_asked) aa_tries = 0;
+    else if (aa_tries >= AGAIN_MAX || recent(here > aa_offered ? here : aa_offered, here > aa_offered ? AGAIN_LEFT_S : AGAIN_S)) return;
+    aa_tries++;
+    lg("the phone is not here and keeps its channel open: offer %d of %d%s", aa_tries, AGAIN_MAX, aa_asked ? " (Start pressed)" : "");
+    aa_offer(chan_mem);
+    put_file(STATUS, aa_tries < AGAIN_MAX ? "the phone has left: it is asked again\n"
+                                          : "THE PHONE DOES NOT ANSWER: switch its Bluetooth off and on\n");
 }
 
 /* Runs in btstack's own thread, as every RFCOMM callback does. */
@@ -341,15 +380,16 @@ static void rf_callback(void *chan, uint8_t *p)
         break;
     case 2:
         lg("channel open");
-        tx_busy = 0;
+        tx_busy = 0; aa_open = 1; aa_tries = 0;
         aa_offer(chan);
         break;
     case 3:
         lg("phone closes the channel");
+        aa_open = 0;
         break;
     case 4:
         lg("channel closed");
-        tx_busy = 0; aa_waits = 0;
+        tx_busy = 0; aa_waits = 0; aa_open = 0;
         break;
     case 5: {
         uint16_t len = *(uint16_t *)(p + 8);
@@ -366,9 +406,9 @@ static void rf_callback(void *chan, uint8_t *p)
             send_frame(chan, f, n, "WifiInfoResponse (hotspot details, not logged)");
             memset(f, 0, sizeof f);
             clock_gettime(CLOCK_MONOTONIC, &told_at);
-            snprintf((char *)f, sizeof f, "%ld\n", (long)told_at.tv_sec);
-            put_file(SESSION, (char *)f);
+            handed_over();
         }
+        if (id == 7 && len >= 6 && d[4] == 0x18 && d[5] == 0) handed_over();   /* it accepts: one that is still on the hotspot may not ask for the details */
         if (id == 6 && len >= 6 && d[4] == 8 && d[5] == 0) {
             lg("RESULT: the phone says it joined the car's hotspot");
             put_file(STATUS, "the phone joined the hotspot\n");
@@ -479,6 +519,7 @@ static void *setup_thread(void *arg)
     lg("SDP record added: the phone can now find Android Auto Wireless on this car");
     for (i = 0; i < 20 && !read_ap(AP_CFG); i++) sleep(2);   /* wlaa_hotspot.c may still be looking */
     put_file(STATUS, read_ap(AP_CFG) ? "ready for the phone\n" : "HOTSPOT PASSWORD NOT FOUND YET: is the hotspot on?\n");
+    for (;;) { sleep(2); aa_again(); }
     return NULL;
 }
 

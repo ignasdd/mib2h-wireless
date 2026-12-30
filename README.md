@@ -34,7 +34,7 @@ State 2026-12-29. "Golf" is `MHI2_ER_VWG13_P4521`.
 | Faster start | Golf, 2026-12-28: Android Auto 40 s after the unit starts (45 to 52 s before). The phone takes 4 to 12 s of that to join |
 | Hotspot switched on and its password found by itself | works in the Golf |
 | Start by itself | **works in the Golf** (2026-12-27): car stopped, switched off and on again, Android Auto came back. Not always in a plug-in hybrid: charging wakes the unit, and every wake counted as a failed start ([issue 12](https://github.com/mib2h/mib2h-wireless/issues/12)). Fixed in test5, no car yet |
-| Coming back after a drop while the unit stays on | not reliable: see [Known problems](#known-problems) |
+| Coming back after a drop while the unit stays on | not reliable. New: the car asks the phone again by itself (2026-12-30, not in a car yet). See [Known problems](#known-problems) |
 | The factory menu forgetting a phone after one failed start, or staying on "connecting" (cable and wireless) | a separate test, [reconnect](reconnect/README.txt), only for `ER_VWG13_P4521` with `MU1367`, not on the wireless card. Tested on a computer, **no car yet** |
 | Pausing the car's own Wi-Fi | works in the Golf (2026-12-28): the phone no longer drops out at the start. Up to test2 it could come back on during a session (found in a Passat, [issue 11](https://github.com/mib2h/mib2h-wireless/issues/11)); fixed, and it held for a two-hour drive in the same car |
 | New hotspot name and password, channel and width | built, not proven in a car |
@@ -126,6 +126,10 @@ firmware.
 - **Black screen, or it doesn't come back after a drop.** Give it a minute, then pick "Android Auto wireless" in the App menu
   again: a session that ended badly makes the unit stop starting that phone. Seen in the Golf after the hotspot
   was switched off and on during a session. A quicker unplug is built, not proven in a car.
+- **The phone doesn't come back, and Stop and Start don't help either.** After a drop some phones keep their Bluetooth channel to
+  the car open and wait, and the car waited too ([issue 7](https://github.com/mib2h/mib2h-wireless/issues/7)). Now the car asks again
+  after 15 seconds, then about every 45, five times, and at once when you press Start. If nothing helps, switch the phone's Bluetooth off and on.
+- **CarPlay after Stop** needs a restart of the unit. Android Auto doesn't.
 - **After a restart with the volume knob** the Golf had forgotten the phone: pick it by hand once.
 - **"Connected" on the unit's screen** only means that the virtual phone is plugged in. Status says whether Android Auto runs.
 - **Stutters, or a drop while driving: the car's own Wi-Fi.** It shares one radio with the hotspot. While it searches for
