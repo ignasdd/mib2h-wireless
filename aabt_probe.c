@@ -347,7 +347,7 @@ static void aa_offer(void *chan)
 
 /* The offer once more, on a channel that stayed open. After a drop phones close their channel and open it
  * anew, within 33 s in all 12 drops of a Passat, and the offer goes out with that. One kept it open
- * (K4525, 2026-12-30): five minutes and eleven times Start, and it was never asked again.
+ * (K4525, 2026-12-30): five minutes and twelve times Start, and it was never asked again.
  * Called every 2 s, by a thread of our own like CarPlay's sends. */
 #define AGAIN_LEFT_S  15                    /* since the phone was last here */
 #define AGAIN_S       (CLAIM_S + 1)         /* since an offer that brought nobody */
